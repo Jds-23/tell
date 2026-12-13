@@ -58,7 +58,17 @@ function paint() {
   const slot = root.querySelector<HTMLElement>("[data-buy-slot]");
   const s = current ? states.get(current) : undefined;
   if (!slot || !s) return;
+  // Keep keyboard focus on the same control across the repaint.
+  const a = document.activeElement as HTMLElement | null;
+  const focusSel = a && slot.contains(a) ? focusKey(a) : null;
   slot.innerHTML = renderBuyBox({ ...s, pubkey: wallet });
+  if (focusSel) slot.querySelector<HTMLElement>(focusSel)?.focus();
+}
+
+function focusKey(el: HTMLElement): string | null {
+  if (el.dataset.buySol) return `[data-buy-sol="${el.dataset.buySol}"]`;
+  for (const k of ["data-buy-connect", "data-buy-go", "data-buy-ack"]) if (el.hasAttribute(k)) return `[${k}]`;
+  return null;
 }
 
 function update(key: string, patch: Partial<Entry>) {

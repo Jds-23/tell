@@ -211,7 +211,8 @@ export function renderBuyBox(s: BuyBoxState): string {
   else if (busy) status = `<p class="buy-status"><i class="pulse" aria-hidden="true"></i>${busy}</p>`;
 
   const canBuy = s.sol != null && !busy && !txError && (!red || s.ack);
-  const label = s.phase === "error" ? (red ? "Try again anyway" : "Try again") : red ? "Buy anyway" : "Buy";
+  const label =
+    s.phase === "error" ? (red ? "Try again anyway" : "Try again") : s.phase === "done" ? "Buy again" : red ? "Buy anyway" : "Buy";
   return `<section class="buy" data-buy>
   <div class="buy-head"><h4>Buy $${esc(s.symbol)}</h4>${wallet}</div>
   <div class="amts" role="group" aria-label="Amount to spend">${chips}</div>
