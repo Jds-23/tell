@@ -118,6 +118,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
+  if (msg?.type === "balances") {
+    const m = msg as Extract<BuyMsg, { type: "balances" }>;
+    relayFetch(`${__API__}/balances?${new URLSearchParams({ owner: m.owner, ca: m.cas.join(",") })}`, undefined, sendResponse);
+    return true;
+  }
+
   if (msg?.type === "buy:execute") {
     const m = msg as Extract<BuyMsg, { type: "buy:execute" }>;
     const body = JSON.stringify({ requestId: m.requestId, signedTransaction: m.signedTransaction });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { addBuy, applySell, bagKey, entryUsd, pnl, sellAmount, type Bags } from "../../shared/bags.ts";
+import { addBuy, applySell, bagKey, entryUsd, pnl, reconcile, sellAmount, type Bags } from "../../shared/bags.ts";
 import type { BuyQuote, SellQuote } from "../../shared/types.ts";
 
 const CA = "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump";
@@ -58,5 +58,42 @@ describe("bags", () => {
   it("keeps bags per wallet", () => {
     const bags = addBuy(addBuy({}, W, buy("1", 1), "a"), "OtherWa11etxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", buy("2", 1), "b");
     expect(Object.keys(bags)).toHaveLength(2);
+  });
+});
+
+describe("reconcile with the wallet's real balance", () => {
+  const old = (amountRaw = "100000000") => ({ ...addBuy({}, W, buy(amountRaw, 0.002), "s", 0)[K], updatedAt: 0 });
+  const LATER = 10 * 60_000;
+
+  it("same balance: unchanged", () => {
+    const b = old();
+    expect(reconcile(b, "100000000", LATER)).toEqual({ bag: b, held: "same" });
+  });
+
+  it("not read: unchanged", () => {
+    expect(reconcile(old(), null, LATER).held).toBe("unknown");
+  });
+
+  it("less: shrinks to the real amount and keeps the entry", () => {
+    const { bag, held } = reconcile(old(), "25000000", LATER);
+    expect(held).toBe("less");
+    expect(bag.amountRaw).toBe("25000000");
+    expect(entryUsd(bag)).toBeCloseTo(0.002, 12);
+    expect(bag.costUsd).toBeCloseTo(0.05, 9);
+  });
+
+  it("none: zero bag", () => {
+    const r = reconcile(old(), "0", LATER);
+    expect([r.held, r.bag.amountRaw]).toEqual(["none", "0"]);
+  });
+
+  it("more: keeps Tell's part", () => {
+    const b = old();
+    expect(reconcile(b, "500000000", LATER)).toEqual({ bag: b, held: "more" });
+  });
+
+  it("ignores a lower balance right after a trade (RPC lag)", () => {
+    const b = { ...old(), updatedAt: LATER - 5_000 };
+    expect(reconcile(b, "0", LATER)).toEqual({ bag: b, held: "unknown" });
   });
 });

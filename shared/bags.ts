@@ -13,6 +13,7 @@ export interface Bag {
   realizedUsd: number; // profit/loss already taken by selling through Tell
   boughtAt: number; // ms, first buy
   lastSig: string;
+  updatedAt?: number; // ms, last buy or sell through Tell
 }
 
 export type Bags = Record<string, Bag>; // key: bagKey(wallet, ca)
@@ -54,6 +55,7 @@ export function addBuy(bags: Bags, wallet: string, q: BuyQuote, sig: string, now
         costUsd: prev.costUsd != null && usd != null ? prev.costUsd + usd : null,
         costSol: prev.costSol + sol,
         lastSig: sig,
+        updatedAt: now,
       }
     : {
         ca: q.ca,
@@ -66,6 +68,7 @@ export function addBuy(bags: Bags, wallet: string, q: BuyQuote, sig: string, now
         realizedUsd: 0,
         boughtAt: now,
         lastSig: sig,
+        updatedAt: now,
       };
   return { ...bags, [key]: next };
 }
@@ -77,7 +80,7 @@ export function sellAmount(b: Bag, pct: number): string {
 }
 
 /** Takes a filled sell off the bag. Cost goes down in proportion, so the entry price stays. Empty bags are removed. */
-export function applySell(bags: Bags, wallet: string, q: SellQuote, sig: string): Bags {
+export function applySell(bags: Bags, wallet: string, q: SellQuote, sig: string, now = Date.now()): Bags {
   const key = bagKey(wallet, q.ca);
   const prev = bags[key];
   if (!prev) return bags;
@@ -98,6 +101,32 @@ export function applySell(bags: Bags, wallet: string, q: SellQuote, sig: string)
       costSol: prev.costSol * (1 - frac),
       realizedUsd: prev.realizedUsd + realized,
       lastSig: sig,
+      updatedAt: now,
     },
+  };
+}
+
+/** The RPC can lag a fresh trade: a lower balance this soon after one is not trusted. */
+export const BALANCE_GRACE_MS = 60_000;
+
+export type Held = "unknown" | "same" | "less" | "more" | "none";
+
+/**
+ * The bag as the wallet really holds it. `heldRaw` is the wallet's balance from the chain (null: not read).
+ * Less than Tell recorded: sold or moved elsewhere, so the bag shrinks with its cost (same entry price).
+ * More: the extra came from elsewhere at an unknown price, so profit stays on Tell's part.
+ */
+export function reconcile(b: Bag, heldRaw: string | null, now = Date.now()): { bag: Bag; held: Held } {
+  if (heldRaw == null || !/^\d+$/.test(heldRaw)) return { bag: b, held: "unknown" };
+  const rec = BigInt(b.amountRaw);
+  const real = BigInt(heldRaw);
+  if (real === rec) return { bag: b, held: "same" };
+  if (real > rec) return { bag: b, held: "more" };
+  if (b.updatedAt != null && now - b.updatedAt < BALANCE_GRACE_MS) return { bag: b, held: "unknown" };
+  if (real === 0n) return { bag: { ...b, amountRaw: "0", costUsd: b.costUsd != null ? 0 : null, costSol: 0 }, held: "none" };
+  const f = Number(real) / Number(rec);
+  return {
+    bag: { ...b, amountRaw: real.toString(), costUsd: b.costUsd != null ? b.costUsd * f : null, costSol: b.costSol * f },
+    held: "less",
   };
 }

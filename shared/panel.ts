@@ -2,7 +2,7 @@
 import { BRAND, BRAND_VARS, LEVEL_COLORS, MARK_SVG } from "./brand.ts";
 import { BUY_MAX_SOL, BUY_MIN_SOL, BUY_PRESETS_SOL, parseSol } from "./types.ts";
 import type { AmbiguousResult, BuyQuote, CheckResult, Level, Resolution, Seller, SellQuote } from "./types.ts";
-import { entryUsd, pnl, uiAmount, type Bag } from "./bags.ts";
+import { entryUsd, pnl, uiAmount, type Bag, type Held } from "./bags.ts";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -247,6 +247,8 @@ export interface BagRow {
   signature: string | null;
   error: string | null;
   soldOut?: boolean; // everything sold just now: show only the receipt
+  held?: Held; // how the wallet's real balance compares with Tell's record
+  heldUi?: number | null; // the wallet's real balance, human units
 }
 
 const price = (v: number | null) => (v == null ? "–" : `$${compact(v)}`);
@@ -286,6 +288,19 @@ function bagCard(r: BagRow, pubkey: string | null): string {
   else if (busy) status = `<p class="buy-status"><i class="pulse" aria-hidden="true"></i>${busy}</p>`;
   const canSell = r.pct != null && !busy && !txError;
   const other = pubkey && pubkey !== b.wallet ? `<p class="s">Held in ${short(b.wallet)}. Switch to it in your wallet to sell.</p>` : "";
+  if (r.held === "none") {
+    return `<section class="buy bag" data-bag-card="${esc(r.key)}">
+  <div class="buy-head"><h4>$${esc(b.symbol)}</h4></div>
+  <p class="s">${short(b.wallet)} holds none of this now. It was sold or moved outside Tell.</p>
+  <button type="button" class="go" data-bag-remove="${esc(r.key)}">Remove</button>
+</section>`;
+  }
+  const heldNote =
+    r.held === "less"
+      ? `<p class="s">The wallet holds less than Tell bought (sold or moved elsewhere). Showing what it holds.</p>`
+      : r.held === "more" && r.heldUi != null
+        ? `<p class="s">The wallet holds ${compact(r.heldUi)} in all. Profit counts only the ${compact(uiAmount(b))} bought through Tell.</p>`
+        : "";
   return `<section class="buy bag" data-bag-card="${esc(r.key)}">
   <div class="buy-head"><h4>$${esc(b.symbol)} · <span class="num">${compact(uiAmount(b))}</span></h4>${p.pnlPct != null ? `<span class="v num" data-dir="${dir}">${pct(p.pnlPct)}</span>` : ""}</div>
   <dl>
@@ -294,7 +309,7 @@ function bagCard(r: BagRow, pubkey: string | null): string {
     <dt>Worth</dt><dd>${p.valueUsd != null ? `$${compact(p.valueUsd)}` : "–"}${p.pnlUsd != null ? ` (${signedUsd(p.pnlUsd)})` : ""}</dd>
     ${b.realizedUsd ? `<dt>Already taken</dt><dd>${signedUsd(b.realizedUsd)}</dd>` : ""}
   </dl>
-  ${other}
+  ${heldNote}${other}
   <div class="amts" role="group" aria-label="How much to sell">${chips}</div>
   <p class="quote" aria-live="polite">${line}</p>
   <button type="button" class="go" data-sell-go="${esc(r.key)}"${canSell ? "" : " disabled"}>${r.phase === "error" ? "Try again" : "Sell"}</button>
@@ -303,7 +318,7 @@ function bagCard(r: BagRow, pubkey: string | null): string {
 }
 
 /** "My bags": every token bought through Tell, with profit at the current price and a sell box. */
-export function renderBags(rows: BagRow[], pubkey: string | null, asOf: number | null): string {
+export function renderBags(rows: BagRow[], pubkey: string | null, asOf: number | null, balanceNote: string | null = null): string {
   if (!rows.length) {
     return `<div class="ec unknown"><header>${BRAND_SLOT}</header><section class="verdict"><span class="pill">No bags yet</span><p>Tokens you buy from a check show up here, with what they're worth now.</p></section></div>`;
   }
@@ -321,7 +336,7 @@ export function renderBags(rows: BagRow[], pubkey: string | null, asOf: number |
     <div><span class="k">Profit</span><span class="v num"${tp != null ? ` data-dir="${tp >= 0 ? "up" : "down"}"` : ""}>${tp != null ? pct(tp) : "–"}</span></div>
   </div>
   ${rows.map((r) => bagCard(r, pubkey)).join("")}
-  <p class="note">Prices from CoinGecko${asOf ? `, ${new Date(asOf).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}. Amounts are what each buy quoted; the fill can differ by slippage.</p>
+  <p class="note">Prices from CoinGecko${asOf ? `, ${new Date(asOf).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}. ${balanceNote ? esc(balanceNote) : "Amounts are read from the wallet on Solana."}</p>
 </div>`;
 }
 

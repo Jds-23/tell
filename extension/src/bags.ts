@@ -1,6 +1,6 @@
 // "My bags" view: tokens bought through Tell (chrome.storage.local "bags"), live profit, and a sell box.
 // Selling = Jupiter token -> SOL order, signed on the Tell wallet page, sent through /buy/execute.
-import { applySell, sellAmount, type Bags } from "../../shared/bags.ts";
+import { applySell, bagKey, reconcile, sellAmount, uiAmount, type Bag, type Bags } from "../../shared/bags.ts";
 import { renderBags, type BagRow, type SellPhase } from "../../shared/panel.ts";
 import { QUOTE_MAX_AGE_MS, type BuyError, type BuyExecuteRes, type SellQuote } from "../../shared/types.ts";
 import type { BuyMsg, WalletReply } from "./messages.ts";
@@ -20,6 +20,8 @@ let root: HTMLElement;
 let bags: Bags = {};
 let prices: Record<string, number | null> = {};
 let pricesAt: number | null = null;
+let held: Record<string, string> = {}; // bag key -> raw balance the wallet really holds
+let balanceNote: string | null = null; // set when the wallet balance couldn't be read
 let wallet: string | null = null;
 let visible = false;
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -53,10 +55,14 @@ function paint() {
   if (!visible) return;
   const rows: BagRow[] = Object.entries(bags)
     .sort(([, a], [, b]) => b.boughtAt - a.boughtAt)
-    .map(([key, bag]) => ({ key, bag, priceUsd: prices[bag.ca] ?? null, ...sellOf(key) }));
+    .map(([key, saved]) => {
+      const r = reconcile(saved, held[key] ?? null);
+      const heldUi = held[key] != null ? uiAmount({ amountRaw: held[key], decimals: saved.decimals }) : null;
+      return { key, bag: r.bag, held: r.held, heldUi, priceUsd: prices[saved.ca] ?? null, ...sellOf(key) };
+    });
   // Keep a sold-out bag's "Sold ✓" on screen until the view is left.
   for (const [key, s] of sells) if (!bags[key] && s.phase === "done" && soldOut.has(key)) rows.push(soldRow(key, s));
-  root.innerHTML = renderBags(rows, wallet, pricesAt);
+  root.innerHTML = renderBags(rows, wallet, pricesAt, balanceNote);
 }
 
 const soldOut = new Map<string, BagRow["bag"]>();
@@ -67,6 +73,37 @@ function soldRow(key: string, s: Sell): BagRow {
 function update(key: string, patch: Partial<Sell>) {
   Object.assign(sellOf(key), patch);
   paint();
+}
+
+/** The bag as the wallet holds it now: sells size from this. */
+function live(key: string): Bag | undefined {
+  const b = bags[key];
+  return b && reconcile(b, held[key] ?? null).bag;
+}
+
+/** Reads every bag's real balance, one call per wallet. */
+async function refreshBalances() {
+  const byWallet = new Map<string, string[]>();
+  for (const b of Object.values(bags)) byWallet.set(b.wallet, [...(byWallet.get(b.wallet) ?? []), b.ca]);
+  let failed = false;
+  await Promise.all(
+    [...byWallet].map(async ([owner, cas]) => {
+      try {
+        const r = await api<{ balances: Record<string, string> }>({ type: "balances", owner, cas });
+        for (const [ca, raw] of Object.entries(r.balances)) held[bagKey(owner, ca)] = raw;
+      } catch (e) {
+        failed = true;
+        console.warn("balances", e);
+      }
+    }),
+  );
+  balanceNote = failed ? "Couldn't read the wallet just now, so amounts are what Tell bought." : null;
+  paint();
+}
+
+function refresh() {
+  refreshPrices();
+  refreshBalances();
 }
 
 async function refreshPrices() {
@@ -83,7 +120,7 @@ async function refreshPrices() {
 }
 
 async function quote(key: string): Promise<SellQuote | null> {
-  const b = bags[key];
+  const b = live(key);
   const s = sellOf(key);
   if (!b || s.pct == null) return null;
   const seq = ++s.seq;
@@ -104,7 +141,7 @@ async function pick(key: string, pct: number) {
 }
 
 async function onSell(key: string) {
-  const b = bags[key];
+  const b = live(key);
   const s = sellOf(key);
   if (!b || s.pct == null) return;
   try {
@@ -128,8 +165,13 @@ async function onSell(key: string) {
     const res = await api<BuyExecuteRes>({ type: "buy:execute", requestId: q.requestId, signedTransaction: reply.signedTx });
     if (res.status !== "Success") throw new Error("The transaction failed on chain. Nothing was sold.");
     soldOut.set(key, b);
+    // Sell from the bag as the wallet holds it, so a bag that shrank elsewhere ends at zero too.
     const { bags: now } = await chrome.storage.local.get("bags");
-    await chrome.storage.local.set({ bags: applySell((now as Bags) ?? {}, b.wallet, q, res.signature) });
+    const saved = ((now as Bags) ?? {})[key];
+    const base = saved ? { ...((now as Bags) ?? {}), [key]: reconcile(saved, held[key] ?? null).bag } : ((now as Bags) ?? {});
+    await chrome.storage.local.set({ bags: applySell(base, b.wallet, q, res.signature) });
+    delete held[key]; // stale now; re-read after the RPC catches up
+    setTimeout(refreshBalances, 15_000);
     update(key, { phase: "done", signature: res.signature, quote: null, pct: null });
   } catch (e) {
     update(key, { phase: "error", error: (e as Error).message });
@@ -154,7 +196,7 @@ export function initBags(el: HTMLElement) {
       bags = (changes.bags.newValue as Bags) ?? {};
       onCount?.(Object.keys(bags).length);
       paint();
-      if (visible && Object.values(bags).some((b) => !before.has(b.ca))) refreshPrices();
+      if (visible && Object.values(bags).some((b) => !before.has(b.ca))) refresh();
     }
     if (area === "session" && changes.wallet) {
       wallet = (changes.wallet.newValue as string | undefined) || null;
@@ -162,11 +204,20 @@ export function initBags(el: HTMLElement) {
     }
   });
   root.addEventListener("click", (ev) => {
-    const t = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-sell-pct],[data-sell-go]");
+    const t = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-sell-pct],[data-sell-go],[data-bag-remove]");
     if (!t || t.disabled) return;
+    if (t.dataset.bagRemove) return removeBag(t.dataset.bagRemove);
     if (t.dataset.sellPct && t.dataset.bag) pick(t.dataset.bag, Number(t.dataset.sellPct));
     else if (t.dataset.sellGo) onSell(t.dataset.sellGo);
   });
+}
+
+/** Drops a bag the wallet no longer holds. */
+async function removeBag(key: string) {
+  const { bags: now } = await chrome.storage.local.get("bags");
+  const { [key]: _, ...rest } = (now as Bags) ?? {};
+  delete held[key];
+  await chrome.storage.local.set({ bags: rest });
 }
 
 let onCount: ((n: number) => void) | undefined;
@@ -186,6 +237,6 @@ export function showBags(on: boolean) {
     return;
   }
   paint();
-  refreshPrices();
-  timer = setInterval(refreshPrices, PRICE_EVERY_MS);
+  refresh();
+  timer = setInterval(refresh, PRICE_EVERY_MS);
 }

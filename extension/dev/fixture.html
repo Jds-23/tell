@@ -77,6 +77,13 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
         priceUsdJup: 0.00055, priceUsdMarket: 0.00056, overMarketPct: -1.8, requestId: 'req-s', transaction: nofunds ? null : 'AAAA',
         ...(nofunds ? { txError: 'Insufficient funds' } : {}), quotedAt: Date.now() } };
     }
+    // ?held=<raw> fakes what the wallet holds of every token (e.g. 0, or half of a bag); ?rpcfail=1 fails the read.
+    if (msg.type === 'balances') {
+      await later(200);
+      if (q.get('rpcfail')) return { ok: false, body: { error: 'The Solana RPC is busy. Try again in a moment.', code: 'upstream' } };
+      const bags = (await local.get('bags')).bags || {};
+      return { ok: true, body: { balances: Object.fromEntries(msg.cas.map(c => [c, q.get('held') ?? (bags[msg.owner + ':' + c]?.amountRaw || '0')])), asOf: Date.now() } };
+    }
     if (msg.type === 'prices') {
       await later(200);
       return { ok: true, body: { prices: Object.fromEntries(msg.cas.map(c => [c, c.startsWith('NV2R') ? 0.00056 : 0.00031])), asOf: Date.now() } };
@@ -98,7 +105,7 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
   let stubWallet = 'Phantom', stubAcct = null, stubIdx = 0, switchedOnce = false;
   window.chrome = { storage: { session, local, onChanged: { addListener: (l) => anyListeners.push(l) } }, runtime: { lastError: null, onMessage: { addListener() {} }, sendMessage(msg, cb) {
     if (msg.type === 'select') { window.lastOpen = msg.open; session.set({ selection: msg.selection }); return; }
-    if (/^(buy|sell|wallet):|^prices$/.test(msg.type)) { buyLog.push(msg); mockBuy(msg).then(cb); return; }
+    if (/^(buy|sell|wallet):|^(prices|balances)$/.test(msg.type)) { buyLog.push(msg); mockBuy(msg).then(cb); return; }
     if (q.get('mockcheck')) { later(400).then(() => cb({ ok: true, body: mockCheck(msg) })); return; }
     const who = msg.ca ? `ca=${msg.ca}` : `symbol=${msg.symbol}`;
     fetch(`${window.EC_API||'http://localhost:8787'}/check?${who}&since=${msg.since}`)
