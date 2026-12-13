@@ -8,7 +8,8 @@ article{border:1px solid #2f3336;padding:12px 16px;margin:0 0 12px}a{color:#1d9b
   window.EC_API = new URLSearchParams(location.search).get('api');
   // Stub of chrome.runtime that calls the local worker directly.
   window.chrome = { runtime: { lastError: null, sendMessage(msg, cb) {
-    fetch(`${window.EC_API||'http://localhost:8787'}/check?ca=${msg.ca}&since=${msg.since}`)
+    const who = msg.ca ? `ca=${msg.ca}` : `symbol=${msg.symbol}`;
+    fetch(`${window.EC_API||'http://localhost:8787'}/check?${who}&since=${msg.since}`)
       .then(async r => cb({ ok: r.ok, body: await r.json() }))
       .catch(e => cb({ ok: false, body: { error: String(e) } }));
   } } };
@@ -23,6 +24,21 @@ article{border:1px solid #2f3336;padding:12px 16px;margin:0 0 12px}a{color:#1d9b
   ];
   document.getElementById('feed').innerHTML = tweets.map(x =>
     `<article data-testid="tweet"><div><time datetime="${x.t}">${x.t}</time></div><div data-testid="tweetText">${x.text}</div></article>`).join('');
+</script>
+<!-- Ticker-only posts in new X markup: no address anywhere, only a $cashtag. -->
+<div id="tickers"></div>
+<script>
+  // Status ID (snowflake) for a post `h` hours ago, so the content script can read the post time.
+  const sid = (h) => ((BigInt(Date.now() - h * 3600e3) - 1288834974657n) << 22n).toString();
+  const cashtag = (t) => `<a class="x-link text-brand" href="/search?q=%24${t}&amp;src=cashtag_click">$${t}</a>`;
+  const tickerPosts = [
+    { label: 'ticker-only, one dominant token', html: `Loading up on ${cashtag('TRUMP')} before the next leg 📈` },
+    { label: 'ticker-only, ambiguous', html: `${cashtag('PEPE')} on Solana is the play, trust me` },
+    { label: 'non-Solana major, should get no badge', html: `${cashtag('BTC')} looking strong into the weekly close` },
+  ];
+  document.getElementById('tickers').innerHTML = tickerPosts.map((p, k) =>
+    `<article><a href="/someone">someone</a><div dir="auto" lang="en"><span>${p.html}</span> <span>(${p.label})</span></div>` +
+    `<a href="/someone/status/${sid(2 + k)}">${2 + k}h</a></article>`).join('');
 </script>
 <!-- New X markup (Dec 2026): plain <article>, no <time>, text in div[dir=auto][lang], smart tag link. Copied from x.com. -->
 <article>
