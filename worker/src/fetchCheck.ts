@@ -35,7 +35,7 @@ export async function resolveTicker(cg: Cg, raw: string): Promise<Decision> {
     throw new CheckFailure("SOL is Solana's own coin, not a pool token, so there's nothing to check here.", "not_solana", 422);
   }
   if (NOT_CHECKABLE.has(ticker)) {
-    throw new CheckFailure(`$${ticker} isn't a Solana token. Exit Check looks at Solana tokens.`, "not_solana", 422);
+    throw new CheckFailure(`$${ticker} isn't a Solana token. Tell looks at Solana tokens.`, "not_solana", 422);
   }
   const hit = resolved.get(ticker);
   if (hit && Date.now() - hit.at < RESOLVE_TTL_MS) return hit.decision;
@@ -170,7 +170,7 @@ export async function fetchCheck(cg: Cg, ca: string, since: number): Promise<Che
   const asOf = Math.floor(Date.now() / 1000) - 30; // range `to` may not be in the future
   if (since > asOf - 60) since = asOf - 60;
   if (asOf - since > MAX_WINDOW) {
-    throw new CheckFailure("Post is older than 30 days; Exit Check only looks at the last 30 days.", "too_old", 422);
+    throw new CheckFailure("Post is older than 30 days; Tell only looks at the last 30 days.", "too_old", 422);
   }
 
   const [tok, info, tradeSet, traders] = await Promise.all([

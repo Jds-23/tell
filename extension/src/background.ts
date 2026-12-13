@@ -1,4 +1,4 @@
-// Service worker: fetches from the Exit Check API (no CoinGecko key in the extension)
+// Service worker: fetches from the Tell API (no CoinGecko key in the extension)
 // and drives the side panel.
 declare const __API__: string;
 
