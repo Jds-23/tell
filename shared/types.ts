@@ -102,6 +102,25 @@ export interface BuyQuote {
   quotedAt: number; // ms epoch
 }
 
+/** GET /sell/quote?ca=<mint>&amount=<raw token units>&taker=<wallet?>: token -> SOL. */
+export interface SellQuote {
+  ca: string;
+  symbol: string;
+  inAmount: string; // token in, raw
+  inUi: number; // token in, human units
+  decimals: number;
+  outLamports: string; // SOL out, raw
+  outSol: number;
+  outUsd: number | null; // USD value of the SOL out
+  priceUsdJup: number | null; // effective USD per token on this route
+  priceUsdMarket: number | null;
+  overMarketPct: number | null; // negative: selling under market
+  requestId: string; // pass to /buy/execute (same Jupiter /execute)
+  transaction: string | null;
+  txError?: string;
+  quotedAt: number;
+}
+
 /** POST /buy/execute body */
 export interface BuyExecuteReq {
   requestId: string;

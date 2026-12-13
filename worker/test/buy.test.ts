@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { SOL_MINT, parseSol } from "../../shared/types.ts";
-import { BuyFailure, execute, mapJupiterError, overMarketPct, priceUsdJup, quote, toUi } from "../src/buy.ts";
+import { BuyFailure, execute, mapJupiterError, overMarketPct, priceUsdJup, quote, sellQuote, toUi } from "../src/buy.ts";
 
 const CA = "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump";
 const TAKER = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
@@ -204,6 +204,51 @@ describe("quote", () => {
     expect([e.code, e.status]).toEqual(["bad_request", 400]);
     expect(spy).toHaveLength(0);
   });
+});
+
+describe("sellQuote", () => {
+  it("quotes token -> SOL and prices the token from the SOL out", async () => {
+    const calls = mockFetch({
+      jup: () => jsonRes(order({ inAmount: "300000000", outAmount: "10000000", outUsdValue: 0.6, transaction: "AQID" })),
+      cg: () => jsonRes(cgTok({ symbol: "NV2", decimals: 6, price_usd: "0.0021" })),
+    });
+    const q = await sellQuote(new URLSearchParams({ ca: CA, amount: "300000000", taker: TAKER }), KEYS, 5);
+    expect(q).toMatchObject({ ca: CA, symbol: "NV2", inAmount: "300000000", inUi: 300, outLamports: "10000000", outSol: 0.01, outUsd: 0.6, transaction: "AQID", quotedAt: 5 });
+    expect(q.priceUsdJup).toBeCloseTo(0.002, 12);
+    expect(q.overMarketPct).toBeLessThan(0); // selling under market
+    const j = calls.find((c) => c.url.hostname === "api.jup.ag")!.url;
+    expect([j.searchParams.get("inputMint"), j.searchParams.get("outputMint"), j.searchParams.get("amount"), j.searchParams.get("taker")]).toEqual([CA, SOL_MINT, "300000000", TAKER]);
+  });
+
+  it("falls back to CoinGecko SOL price when Jupiter has no outUsdValue", async () => {
+    mockFetch({
+      jup: () => jsonRes(order({ outAmount: "10000000" })),
+      cg: (url) => jsonRes(url.pathname.endsWith(SOL_MINT) ? cgTok({ decimals: 9, price_usd: "200" }) : cgTok({ symbol: "NV2", decimals: 6, price_usd: "0.002" })),
+    });
+    const q = await sellQuote(new URLSearchParams({ ca: CA, amount: "1000000000" }), KEYS);
+    expect(q.outUsd).toBeCloseTo(2, 9);
+    expect(q.priceUsdJup).toBeCloseTo(0.002, 12);
+  });
+
+  it("reports why no transaction was built (e.g. tokens already sold)", async () => {
+    mockFetch({
+      jup: () => jsonRes(order({ outAmount: "10000000", errorMessage: "Insufficient funds" })),
+      cg: () => jsonRes(cgTok({ symbol: "NV2", decimals: 6, price_usd: "0.002" })),
+    });
+    const q = await sellQuote(new URLSearchParams({ ca: CA, amount: "1000", taker: TAKER }), KEYS);
+    expect(q.transaction).toBeNull();
+    expect(q.txError).toBe("Insufficient funds");
+  });
+
+  it.each([[{ amount: "1" }], [{ ca: SOL_MINT, amount: "1" }], [{ ca: CA }], [{ ca: CA, amount: "0" }], [{ ca: CA, amount: "1.5" }], [{ ca: CA, amount: "-3" }], [{ ca: CA, amount: "5", taker: "nope" }]])(
+    "rejects bad params %j with 400",
+    async (params) => {
+      const spy = mockFetch({});
+      const e = await failure(sellQuote(new URLSearchParams(params as Record<string, string>), KEYS));
+      expect([e.code, e.status]).toEqual(["bad_request", 400]);
+      expect(spy).toHaveLength(0);
+    },
+  );
 });
 
 describe("execute", () => {
