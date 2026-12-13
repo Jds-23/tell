@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import type { AmbiguousResult, CheckResponse } from "../../shared/types.ts";
+import { BuyFailure, execute, quote, type BuyKeys } from "./buy.ts";
 import { CheckFailure, fetchCheck, makeCg, resolveTicker } from "./fetchCheck.ts";
 
 const CACHE_SECONDS = 30;
@@ -9,7 +10,7 @@ const SOLANA_ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 const cors = {
   "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, OPTIONS",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
   "access-control-allow-headers": "content-type",
 };
 
@@ -24,6 +25,7 @@ export default {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     if (url.pathname === "/health") return json({ ok: true });
+    if (url.pathname === "/buy/quote" || url.pathname === "/buy/execute") return buy(req, url);
     if (url.pathname !== "/check") return json({ error: "Not found", code: "not_found" }, 404);
 
     const ca = url.searchParams.get("ca") ?? "";
@@ -79,3 +81,22 @@ export default {
     }
   },
 } satisfies ExportedHandler;
+
+// Buy routes are never cached: quotes carry a one-shot requestId and transaction.
+async function buy(req: Request, url: URL): Promise<Response> {
+  const keys: BuyKeys = { jupiterKey: env.JUPITER_API_KEY, coingeckoKey: env.COINGECKO_API_KEY };
+  const noStore = { "cache-control": "no-store" };
+  try {
+    if (url.pathname === "/buy/quote") {
+      if (req.method !== "GET") return json({ error: "Use GET", code: "bad_request" }, 405, noStore);
+      return json(await quote(url.searchParams, keys), 200, noStore);
+    }
+    if (req.method !== "POST") return json({ error: "Use POST", code: "bad_request" }, 405, noStore);
+    const body = await req.json().catch(() => null);
+    return json(await execute(body, keys), 200, noStore);
+  } catch (e) {
+    if (e instanceof BuyFailure) return json(e.toBody(), e.status, noStore);
+    console.error("buy error", e instanceof Error ? e.message : "unknown");
+    return json({ error: "Unexpected error", code: "upstream" }, 500, noStore);
+  }
+}

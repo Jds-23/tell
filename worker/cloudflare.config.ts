@@ -9,6 +9,7 @@ export default defineConfig({
 		observability: { enabled: true },
 		env: {
 			COINGECKO_API_KEY: bindings.secret(),
+			JUPITER_API_KEY: bindings.secret(),
 		},
 	},
 });
