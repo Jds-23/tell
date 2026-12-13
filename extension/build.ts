@@ -41,6 +41,7 @@ async function build() {
   const results = await Promise.all([
     Bun.build({ ...common, entrypoints: ["src/content.ts"], format: "iife" }),
     Bun.build({ ...common, entrypoints: ["src/sidepanel.ts"], format: "iife" }),
+    Bun.build({ ...common, entrypoints: ["src/wallet.ts"], format: "iife" }), // main-world Wallet Standard bridge
     Bun.build({ ...common, entrypoints: ["src/background.ts"], format: "esm" }),
   ]);
   for (const res of results) {

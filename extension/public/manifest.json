@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tell",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "See who's selling to you before you tap buy. Click a token pill on X to check it with CoinGecko onchain data.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -11,7 +11,9 @@
   },
   "host_permissions": [
     "https://*.workers.dev/*",
-    "http://localhost:8787/*"
+    "http://localhost:8787/*",
+    "https://x.com/*",
+    "https://twitter.com/*"
   ],
   "background": {
     "service_worker": "background.js",
@@ -27,6 +29,17 @@
         "content.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*"
+      ],
+      "js": [
+        "wallet.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
     }
   ],
   "permissions": [
