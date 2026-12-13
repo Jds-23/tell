@@ -26,8 +26,8 @@ pnpm test
 Production secrets (the keys stay in the worker; the extension never sees them):
 
 ```sh
-cf workers secrets update COINGECKO_API_KEY --worker exit-check-api --text "$COINGECKO_API_KEY"
-cf workers secrets update JUPITER_API_KEY --worker exit-check-api --text "$JUPITER_API_KEY"
+cf workers secrets update COINGECKO_API_KEY --worker exit-check-api --type secret_text --text "$COINGECKO_API_KEY"
+cf workers secrets update JUPITER_API_KEY --worker exit-check-api --type secret_text --text "$JUPITER_API_KEY"
 pnpm run deploy
 ```
 
