@@ -1,14 +1,19 @@
 // Content script for x.com: finds tweets with a Solana token address, adds an Exit Check badge,
 // prefetches the check when the tweet is on screen, and shows the panel on hover.
-import { LEVEL_LABEL, PANEL_CSS, renderError, renderLoading, renderPanel } from "../../shared/panel.ts";
-import type { CheckResult, Level } from "../../shared/types.ts";
+import { LEVEL_LABEL, PANEL_CSS, renderAmbiguous, renderError, renderLoading, renderPanel } from "../../shared/panel.ts";
+import { NATIVE, NOT_CHECKABLE, tickerFromHref } from "../../shared/tickers.ts";
+import type { CheckResponse, Level } from "../../shared/types.ts";
 
 declare const __API__: string;
 
 const SOLANA_ADDR = /(?<![1-9A-HJ-NP-Za-km-z])[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9A-HJ-NP-Za-km-z])/g;
 
-type State = { status: "loading" } | { status: "ok"; data: CheckResult } | { status: "error"; msg: string };
-const results = new Map<string, State>(); // key: ca|since
+/** What a post is checked by: its token address, or failing that its first Solana-looking $TICKER. */
+type Target = { kind: "ca"; value: string } | { kind: "symbol"; value: string };
+const targetKey = (t: Target) => `${t.kind}:${t.value}`;
+
+type State = { status: "loading" } | { status: "ok"; data: CheckResponse } | { status: "error"; msg: string };
+const results = new Map<string, State>(); // key: target|since
 const waiters = new Map<string, Array<(s: State) => void>>();
 
 /** A plausible token address: base58, 32–44 chars, mixes digits and letters. */
@@ -20,8 +25,17 @@ export function findTokenAddress(text: string): string | null {
   return null;
 }
 
-function check(ca: string, since: number): Promise<State> {
-  const key = `${ca}|${since}`;
+/** First cashtag in the tweet text that could be a Solana pool token. */
+function findTicker(textEl: HTMLElement): string | null {
+  for (const a of textEl.querySelectorAll<HTMLElement>("a[href]")) {
+    const t = tickerFromHref(a.getAttribute("href") ?? "");
+    if (t && t !== NATIVE && !NOT_CHECKABLE.has(t)) return t;
+  }
+  return null;
+}
+
+function check(target: Target, since: number): Promise<State> {
+  const key = `${targetKey(target)}|${since}`;
   const have = results.get(key);
   if (have && have.status !== "loading") return Promise.resolve(have);
   return new Promise((resolve) => {
@@ -30,10 +44,10 @@ function check(ca: string, since: number): Promise<State> {
     waiters.set(key, list);
     if (have) return; // already in flight
     results.set(key, { status: "loading" });
-    chrome.runtime.sendMessage({ type: "check", ca, since }, (res: { ok: boolean; body: any } | undefined) => {
+    chrome.runtime.sendMessage({ type: "check", [target.kind]: target.value, since }, (res: { ok: boolean; body: any } | undefined) => {
       const state: State =
         res?.ok && res.body?.verdict
-          ? { status: "ok", data: res.body as CheckResult }
+          ? { status: "ok", data: res.body as CheckResponse }
           : { status: "error", msg: res?.body?.error ?? chrome.runtime.lastError?.message ?? "Something went wrong." };
       results.set(key, state);
       for (const w of waiters.get(key) ?? []) w(state);
@@ -59,15 +73,33 @@ function placePanel(badge: HTMLElement) {
   const w = 340;
   const left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
   host.style.left = `${left}px`;
+  host.style.maxHeight = "none";
+  host.style.overflowY = "visible";
   host.style.display = "block";
   const h = host.offsetHeight;
-  const below = r.bottom + 6;
-  host.style.top = `${below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : below}px`;
+  // Never cover the badge: open below if it fits, else above, else on the roomier side with a scroll.
+  const spaceBelow = window.innerHeight - r.bottom - 14;
+  const spaceAbove = r.top - 14;
+  if (h <= spaceBelow) host.style.top = `${r.bottom + 6}px`;
+  else if (h <= spaceAbove) host.style.top = `${r.top - h - 6}px`;
+  else {
+    const below = spaceBelow >= spaceAbove;
+    const room = Math.max(120, below ? spaceBelow : spaceAbove);
+    host.style.maxHeight = `${room}px`;
+    host.style.overflowY = "auto";
+    host.style.top = `${below ? r.bottom + 6 : r.top - room - 6}px`;
+  }
 }
 
 function show(badge: HTMLElement, state: State) {
   root.innerHTML =
-    state.status === "ok" ? renderPanel(state.data) : state.status === "error" ? renderError(state.msg) : renderLoading();
+    state.status === "ok"
+      ? state.data.kind === "ambiguous"
+        ? renderAmbiguous(state.data)
+        : renderPanel(state.data)
+      : state.status === "error"
+        ? renderError(state.msg)
+        : renderLoading();
   placePanel(badge);
 }
 
@@ -109,7 +141,13 @@ function setBadge(badge: HTMLElement, state: State) {
   const level: Level | "loading" = state.status === "ok" ? state.data.verdict.level : state.status === "error" ? "unknown" : "loading";
   badge.dataset.level = level;
   badge.querySelector(".ec-label")!.textContent =
-    level === "loading" ? "Checking…" : state.status === "error" ? "Exit Check" : LEVEL_LABEL[level];
+    state.status === "loading"
+      ? "Checking…"
+      : state.status === "error"
+        ? "Exit Check"
+        : state.data.kind === "ambiguous"
+          ? "Which token?"
+          : LEVEL_LABEL[state.data.verdict.level];
 }
 
 const onScreen = new IntersectionObserver(
@@ -118,7 +156,8 @@ const onScreen = new IntersectionObserver(
       if (!e.isIntersecting) continue;
       const badge = e.target as HTMLElement;
       onScreen.unobserve(badge);
-      check(badge.dataset.ca!, Number(badge.dataset.since)).then((s) => {
+      const target = JSON.parse(badge.dataset.target!) as Target;
+      check(target, Number(badge.dataset.since)).then((s) => {
         setBadge(badge, s);
         if (activeBadge === badge) show(badge, s);
       });
@@ -169,16 +208,20 @@ function postTime(article: HTMLElement): number | null {
 
 // Per-article state. X re-renders tweet text (wiping our badge) and recycles <article>s while scrolling,
 // so remember what each article showed and re-check on every mutation.
-const tracked = new WeakMap<HTMLElement, { since: number; badge: HTMLElement | null; ca: string | null }>();
+const tracked = new WeakMap<HTMLElement, { since: number; badge: HTMLElement | null; target: Target | null }>();
 
-function placeBadge(article: HTMLElement, badge: HTMLElement, ca: string) {
+function placeBadge(article: HTMLElement, badge: HTMLElement, target: Target) {
   const textEl = findTextEl(article);
   if (!textEl) return;
-  // After the link that carries the address (smart cashtag chip), else after a $cashtag, else at the end.
+  // After the link that carries the address (smart cashtag chip) or the matched $TICKER,
+  // else after any $cashtag, else at the end.
   const links = [...textEl.querySelectorAll<HTMLElement>("a[href]")];
+  const href = (a: HTMLElement) => a.getAttribute("href") ?? "";
   const anchor =
-    links.find((a) => (a.getAttribute("href") ?? "").includes(ca)) ??
-    links.find((a) => /%24|\$/.test(a.getAttribute("href") ?? ""));
+    (target.kind === "ca"
+      ? links.find((a) => href(a).includes(target.value))
+      : links.find((a) => tickerFromHref(href(a)) === target.value)) ??
+    links.find((a) => /%24|\$/.test(href(a)));
   if (anchor) anchor.after(badge);
   else textEl.appendChild(badge);
 }
@@ -188,31 +231,34 @@ function attach(article: HTMLElement) {
   const known = tracked.get(article);
   if (known && known.since === since) {
     // Same tweet: put the badge back if X's re-render removed it.
-    if (known.badge && known.ca && !known.badge.isConnected) placeBadge(article, known.badge, known.ca);
+    if (known.badge && known.target && !known.badge.isConnected) placeBadge(article, known.badge, known.target);
     return;
   }
   known?.badge?.remove(); // article recycled for another tweet
   const textEl = findTextEl(article);
   if (!textEl || !since) return; // not rendered yet; a later mutation will retry
   const ca = findTokenAddress(tweetHaystack(article, textEl));
-  tracked.set(article, { since, badge: null, ca });
-  if (!ca) return;
-  console.info("[Exit Check] token found", ca, "posted", new Date(since * 1000).toISOString());
+  const ticker = ca ? null : findTicker(textEl);
+  const target: Target | null = ca ? { kind: "ca", value: ca } : ticker ? { kind: "symbol", value: ticker } : null;
+  tracked.set(article, { since, badge: null, target });
+  if (!target) return;
+  console.info("[Exit Check] token found", targetKey(target), "posted", new Date(since * 1000).toISOString());
+  const key = `${targetKey(target)}|${since}`;
 
   const badge = document.createElement("span");
   badge.className = "ec-badge";
-  badge.dataset.ca = ca;
+  badge.dataset.target = JSON.stringify(target);
   badge.dataset.since = String(since);
   badge.innerHTML = `<span class="ec-dot"></span><span class="ec-label">Exit Check</span>`;
   badge.title = "Exit Check: who's selling since this post";
-  setBadge(badge, results.get(`${ca}|${since}`) ?? { status: "loading" });
+  setBadge(badge, results.get(key) ?? { status: "loading" });
 
   const open = () => {
     clearTimeout(hideTimer);
     activeBadge = badge;
-    const state = results.get(`${ca}|${since}`) ?? { status: "loading" as const };
+    const state = results.get(key) ?? { status: "loading" as const };
     show(badge, state);
-    check(ca, since).then((s) => {
+    check(target, since).then((s) => {
       setBadge(badge, s);
       if (activeBadge === badge) show(badge, s);
     });
@@ -226,8 +272,8 @@ function attach(article: HTMLElement) {
     open();
   });
 
-  tracked.set(article, { since, badge, ca });
-  placeBadge(article, badge, ca);
+  tracked.set(article, { since, badge, target });
+  placeBadge(article, badge, target);
   onScreen.observe(badge);
 }
 
