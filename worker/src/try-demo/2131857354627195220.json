@@ -1,0 +1,31 @@
+{
+  "id": "2131857354627195220",
+  "url": "https://x.com/iamkadense/status/2131857354627195220",
+  "text": "Reminder to stack $BONK for the next cycle \n\nThe Dog keeps grinding in the Bear preparing for the Bull",
+  "createdAt": "2026-12-12T21:02:55.000Z",
+  "author": {
+    "name": "Kadense Pengu°❗️❗️❗️",
+    "handle": "iamkadense",
+    "avatarUrl": "https://pbs.twimg.com/profile_images/1869066140791480320/_CdY9Ixi_bigger.jpg",
+    "avatarShape": "circle",
+    "verified": "blue"
+  },
+  "entities": {
+    "cashtags": [
+      {
+        "text": "BONK",
+        "indices": [
+          18,
+          23
+        ]
+      }
+    ],
+    "urls": [],
+    "mentions": [],
+    "hashtags": []
+  },
+  "counts": {
+    "likes": 62,
+    "replies": 11
+  }
+}

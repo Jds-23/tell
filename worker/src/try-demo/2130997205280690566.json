@@ -1,0 +1,38 @@
+{
+  "id": "2130997205280690566",
+  "url": "https://x.com/gandreou007/status/2130997205280690566",
+  "text": "Dollar index perps are now live on Arbitrum, with prices fed by $PYTH.\n\nYou can now bet on the strength of the US dollar itself, onchain, 24/7, without a forex broker.\n\nWhen crypto starts trading the dollar, is DeFi still a 'crypto' market or just a better Wall Street?",
+  "createdAt": "2026-12-10T12:05:00.000Z",
+  "author": {
+    "name": "Giannis Andreou",
+    "handle": "gandreou007",
+    "avatarUrl": "https://pbs.twimg.com/profile_images/2129369604904349696/DDiEhAj__bigger.png",
+    "avatarShape": "circle",
+    "verified": "blue"
+  },
+  "entities": {
+    "cashtags": [
+      {
+        "text": "PYTH",
+        "indices": [
+          64,
+          69
+        ]
+      }
+    ],
+    "urls": [],
+    "mentions": [],
+    "hashtags": []
+  },
+  "photos": [
+    {
+      "url": "https://pbs.twimg.com/media/HZLHk5CWQAATAw8?format=jpg&name=small",
+      "width": 1200,
+      "height": 1500
+    }
+  ],
+  "counts": {
+    "likes": 23,
+    "replies": 5
+  }
+}
