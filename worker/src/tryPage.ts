@@ -145,6 +145,7 @@ main>section+section{margin-top:28px}
   .drawer-head::before{content:"";position:absolute;top:8px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--row-deep)}
   .top p{font-size:18px;line-height:24px}
   .paste .row{flex-direction:column}
+  .paste input{flex:none}
 }
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.site-brand .spin{animation:none}.scrim,.drawer,.paste button{transition:none}}
@@ -165,6 +166,7 @@ export function tryPageHtml({ nonce, requested, demos }: TryPageOpts): string {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Try ${BRAND.name} · ${BRAND.tagline}</title>
+<link rel="icon" href="data:,">
 <meta name="description" content="${esc(BRAND.tagline)} Click a pill on any post to see who's selling since it was posted.">
 <style>${PAGE_CSS}${BADGE_CSS}${POST_CARD_CSS}${PANEL_CSS}</style></head>
 <body><div id="page"><main class="wrap">
