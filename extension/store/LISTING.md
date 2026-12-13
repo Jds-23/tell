@@ -16,7 +16,7 @@ Never upload `dist.pem` or `dist.crx`. The store signs the extension with its ow
 
 **Title** (taken from the manifest): Tell
 
-**Summary** (taken from the manifest, 108 chars):
+**Summary** (taken from the manifest, 109 chars):
 See who's selling to you before you tap buy. Click a token pill on X to check it with CoinGecko onchain data.
 
 **Description:**
