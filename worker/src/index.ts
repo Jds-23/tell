@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import type { AmbiguousResult, CheckError, CheckResponse } from "../../shared/types.ts";
 import { BuyFailure, execute, quote, sellQuote, type BuyKeys } from "./buy.ts";
 import { HoldingsFailure, holdings } from "./holdings.ts";
+import { renderAmbiguous, renderError, renderPanel } from "../../shared/panel.ts";
 import { privacyPageHtml } from "./privacyPage.ts";
 import { walletPageHtml } from "./walletPage.ts";
 import { CheckFailure, fetchCheck, makeCg, resolveTicker } from "./fetchCheck.ts";
@@ -48,6 +49,7 @@ export default {
         return json({ error: "Unexpected error", code: "upstream" }, 500);
       }
     }
+    if (url.pathname === "/try/panel") return tryPanel(url, ctx);
     if (url.pathname !== "/check") return json({ error: "Not found", code: "not_found" }, 404);
 
     const r = await runCheck(url.searchParams, ctx);
@@ -116,6 +118,26 @@ export async function runCheck(params: URLSearchParams, ctx: Pick<ExecutionConte
     console.error(e);
     return fail("Unexpected error", "upstream", 500);
   }
+}
+
+/**
+ * GET /try/panel?ca=|symbol=&since= -> the check panel as an HTML fragment for the /try page.
+ * Root element is `.ec` with data-level="red|yellow|green|unknown". Status mirrors /check.
+ */
+async function tryPanel(url: URL, ctx: ExecutionContext): Promise<Response> {
+  const r = await runCheck(url.searchParams, ctx);
+  let html: string;
+  if (!r.ok) html = renderError(r.status >= 500 ? "Couldn't reach CoinGecko. Try again in a moment." : r.body.error);
+  else if (r.body.kind === "ambiguous") html = renderAmbiguous(r.body);
+  else html = renderPanel(r.body);
+  return new Response(html.trim(), {
+    status: r.status,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      ...cors,
+      "cache-control": r.ok ? `public, max-age=${CACHE_SECONDS}` : "no-store",
+    },
+  });
 }
 
 // Buy routes are never cached: quotes carry a one-shot requestId and transaction.
