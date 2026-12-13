@@ -14,7 +14,18 @@ export interface Seller {
   botLike: boolean;
 }
 
+/** How the post was matched to a token. */
+export interface Resolution {
+  via: "address" | "ticker";
+  ticker?: string;
+  candidates: number; // distinct Solana tokens using the ticker
+  confident: boolean;
+  alternatives?: { ca: string; name: string; liquidityUsd: number }[];
+}
+
 export interface CheckResult {
+  kind?: "check";
+  resolution?: Resolution;
   token: { ca: string; symbol: string; name: string; image: string | null };
   since: number; // unix seconds, post time
   asOf: number; // unix seconds
@@ -35,7 +46,18 @@ export interface CheckResult {
   verdict: { level: Level; headline: string; reasons: string[] };
 }
 
+/** Ticker-only post where several tokens share the ticker: no numbers, just the candidates. */
+export interface AmbiguousResult {
+  kind: "ambiguous";
+  ticker: string;
+  since: number;
+  resolution: Resolution; // confident: false, alternatives = top candidates
+  verdict: { level: "unknown"; headline: string; reasons: string[] };
+}
+
+export type CheckResponse = CheckResult | AmbiguousResult;
+
 export interface CheckError {
   error: string;
-  code: "bad_request" | "too_old" | "not_found" | "upstream";
+  code: "bad_request" | "too_old" | "not_found" | "not_solana" | "upstream";
 }
