@@ -37,6 +37,8 @@ const MAX_ENTRIES = 200;
 // Cache API is a no-op on workers.dev, so keep a small per-isolate memory cache.
 const mem = new Map<string, { at: number; post: TryPost | null }>();
 
+const X_USER_AGENT = "Tell/1.0 (+https://github.com/Jds-23/exit-check)";
+
 export const POST_ID = /^\d{1,40}$/;
 
 /** A saved demo post, else the live post from X. Null when X has no such post (deleted, private, never existed). */
@@ -46,7 +48,8 @@ export async function getPost(id: string): Promise<TryPost | null> {
   if (demo) return demo;
   const hit = mem.get(id);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.post;
-  const tweet = await getTweet(id);
+  // X's syndication API answers 400 to requests with no User-Agent, and workerd sends none by default.
+  const tweet = await getTweet(id, { headers: { "user-agent": X_USER_AGENT } });
   const post = tweet ? toTryPost(tweet) : null;
   mem.delete(id);
   if (mem.size >= MAX_ENTRIES) mem.delete(mem.keys().next().value!);

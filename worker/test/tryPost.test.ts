@@ -8,10 +8,11 @@ import bscn from "./fixtures/tweet-2126597211907899401.json";
 const CA = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
 
 function mockX(byId: Record<string, unknown>) {
-  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     expect(url.origin).toBe("https://cdn.syndication.twimg.com");
     expect(url.searchParams.get("token")).toBeTruthy();
+    expect(new Headers(input instanceof Request ? input.headers : init?.headers).get("user-agent")).toMatch(/^Tell\//);
     const body = byId[url.searchParams.get("id") ?? ""];
     if (!body) return new Response("<html>nope</html>", { status: 404, headers: { "content-type": "text/html" } });
     return Response.json(body);
