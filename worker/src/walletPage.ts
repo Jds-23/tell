@@ -25,6 +25,16 @@ li button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px;border-
 li img,.ph{flex:none;width:32px;height:32px;border-radius:8px;background:var(--row-deep)}
 .nm{flex:1}
 .st{font-size:13px;font-weight:500;color:var(--label)}
+.acct{display:flex;align-items:center;gap:14px;padding:14px 16px;cursor:pointer;font-weight:600}
+.acct input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--ink)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:500}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 4px;margin-top:16px}
+.primary{height:48px;padding:0 24px;border:0;border-radius:24px;background:var(--ink);color:var(--on-ink);font:600 16px/20px var(--font);cursor:pointer;transition:border-radius var(--spring)}
+.primary:hover:not(:disabled){border-radius:14px}
+.primary:disabled{background:var(--row-deep);color:var(--label);cursor:default}
+.link{height:40px;padding:0 10px;border:0;background:none;color:var(--ink);font:500 14px/20px var(--font);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.link:disabled{opacity:.5;cursor:default}
+.primary:focus-visible,.link:focus-visible,.acct input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .row-err{margin:-4px 16px 0;padding:0 0 14px 46px;font-size:13px;line-height:18px;color:var(--down)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.brand .spin{animation:none}li{transition:none}}

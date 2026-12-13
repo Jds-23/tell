@@ -15,6 +15,14 @@ const JOB = params.get("job") ?? "";
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// ---- page state ----
+let job = null; // { kind, tx?, taker?, name? }
+let busy = null; // wallet name being connected / asked to sign
+let done = null; // final message
+const errors = new Map(); // wallet name -> error text
+let fatal = null;
+let picking = null; // connect: { w, selected } once a wallet is connected and the user picks its account
+
 // ---- Wallet Standard (app side), same handshake as @wallet-standard/app ----
 const wallets = new Set();
 const api = {
@@ -36,6 +44,27 @@ const canSign = (w) =>
 	!!w.features["standard:connect"] && !!w.features["solana:signTransaction"] && w.chains.includes(CHAIN);
 const solanaWallets = () => [...wallets].filter(canSign);
 const activeAccount = (w) => w.accounts.find((a) => a.chains.includes(CHAIN)) ?? w.accounts[0] ?? null;
+
+/** Solana accounts the wallet shares with this site (Phantom shares only its active one). */
+const solAccounts = (w) => w.accounts.filter((a) => a.chains.includes(CHAIN));
+const short = (a) => `${a.slice(0, 4)}…${a.slice(-4)}`;
+
+/** Re-render when the wallet changes account, so switching inside the wallet shows up here. */
+const watched = new WeakSet();
+function watch(w) {
+	const ev = w.features["standard:events"];
+	if (!ev?.on || watched.has(w)) return;
+	watched.add(w);
+	ev.on("change", () => {
+		if (picking?.w === w) {
+			const list = solAccounts(w);
+			// Follow the wallet: select its new active account unless the old pick is still shared.
+			if (!list.some((a) => a.address === picking.selected)) picking.selected = list[0]?.address ?? null;
+			else if (list.length === 1) picking.selected = list[0].address;
+		}
+		render();
+	});
+}
 
 async function connect(w) {
 	const live = activeAccount(w);
@@ -80,24 +109,23 @@ function toExt(msg) {
 	});
 }
 
-// ---- page state ----
-let job = null; // { kind, tx?, taker?, name? }
-let busy = null; // wallet name being connected / asked to sign
-let done = null; // final message
-const errors = new Map(); // wallet name -> error text
-let fatal = null;
-
 async function choose(w) {
 	if (busy || done) return;
 	busy = w.name;
 	errors.delete(w.name);
 	render();
 	try {
-		const acc = await connect(w);
+		watch(w);
+		const live = await connect(w);
 		if (job.kind === "connect") {
-			await finish({ ok: true, pubkey: acc.address, name: w.name }, `Connected ${w.name}. You can close this tab.`);
+			// Let the user confirm (or change) the account before handing it to Tell.
+			picking = { w, selected: live.address };
+			busy = null;
+			render();
 			return;
 		}
+		// Sign with the exact account the buy was priced for when the wallet shares it.
+		const acc = solAccounts(w).find((a) => a.address === job.taker) ?? live;
 		// Sign: the transaction pays from `taker`; the wallet can only sign for its active account.
 		if (job.taker && acc.address !== job.taker) {
 			await finish(
@@ -121,6 +149,29 @@ async function choose(w) {
 	}
 }
 
+async function useAccount() {
+	const { w, selected } = picking;
+	if (!selected || !solAccounts(w).some((a) => a.address === selected)) return;
+	await finish({ ok: true, pubkey: selected, name: w.name }, `Connected ${w.name} · ${short(selected)}. You can close this tab.`);
+}
+
+/** Ask the wallet again: disconnecting first makes most wallets show their account chooser. */
+async function reconnect() {
+	const { w } = picking;
+	busy = w.name;
+	render();
+	try {
+		await w.features["standard:disconnect"]?.disconnect();
+		const acc = await connect(w);
+		picking.selected = acc.address;
+	} catch (err) {
+		errors.set(w.name, errorText(w, err));
+		picking = null;
+	}
+	busy = null;
+	render();
+}
+
 async function finish(reply, message) {
 	done = message;
 	busy = null;
@@ -132,11 +183,12 @@ async function finish(reply, message) {
 function render() {
 	const root = $("#app");
 	if (!root) return;
-	const title = job?.kind === "sign" ? "Approve your buy" : "Connect a wallet";
+	const title = job?.kind === "sign" ? "Approve your buy" : picking && !done ? "Choose an account" : "Connect a wallet";
 	let body;
 	if (fatal) body = `<p class="note err">${esc(fatal)}</p>`;
 	else if (!job) body = `<p class="note">Loading…</p>`;
 	else if (done) body = `<p class="note ok">${esc(done)}</p>`;
+	else if (picking) body = renderAccounts();
 	else {
 		const list = solanaWallets();
 		const rows = list.map((w) => {
@@ -154,7 +206,36 @@ function render() {
 	root.innerHTML = `<h1>${title}</h1>${body}`;
 }
 
+function renderAccounts() {
+	const { w, selected } = picking;
+	const list = solAccounts(w);
+	const rows = list.map(
+		(a) => `<li><label class="acct"><input type="radio" name="acct" value="${esc(a.address)}"${a.address === selected ? " checked" : ""}${busy ? " disabled" : ""}>
+	<span class="nm mono">${esc(short(a.address))}</span>${a.label ? `<span class="st">${esc(a.label)}</span>` : ""}</label></li>`,
+	);
+	const hint =
+		list.length > 1
+			? `${esc(w.name)} shared ${list.length} accounts. Pick the one to buy with.`
+			: `To use another account, switch to it in ${esc(w.name)}. This list follows it.`;
+	return `<p class="note">${hint}</p><ol>${rows.join("")}</ol>
+<div class="actions"><button type="button" class="primary" data-use${!selected || busy ? " disabled" : ""}>Use this account</button>
+<button type="button" class="link" data-reconnect${busy ? " disabled" : ""}>Ask ${esc(w.name)} again</button>
+<button type="button" class="link" data-back${busy ? " disabled" : ""}>Other wallet</button></div>`;
+}
+
+document.addEventListener("change", (e) => {
+	if (picking && e.target.matches?.('input[name="acct"]')) picking.selected = e.target.value;
+});
+
 document.addEventListener("click", (e) => {
+	if (picking && !busy && !done) {
+		if (e.target.closest?.("[data-use]:not(:disabled)")) return void useAccount();
+		if (e.target.closest?.("[data-reconnect]:not(:disabled)")) return void reconnect();
+		if (e.target.closest?.("[data-back]:not(:disabled)")) {
+			picking = null;
+			return render();
+		}
+	}
 	const b = e.target.closest?.("[data-wallet]");
 	if (!b || b.disabled) return;
 	const w = solanaWallets().find((x) => x.name === b.dataset.wallet);
