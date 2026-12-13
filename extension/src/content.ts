@@ -1,6 +1,6 @@
-// Content script for x.com: finds tweets with a Solana token address, adds an Exit Check badge,
-// prefetches the check when the tweet is on screen, and shows the panel on hover.
-import { LEVEL_LABEL, PANEL_CSS, renderAmbiguous, renderError, renderLoading, renderPanel } from "../../shared/panel.ts";
+// Content script for x.com: finds tweets with a Solana token (address or $TICKER), adds an Exit Check
+// badge, prefetches the check when the tweet is on screen, and sends the selected post to the side panel.
+import { LEVEL_LABEL } from "../../shared/panel.ts";
 import { NATIVE, NOT_CHECKABLE, tickerFromHref } from "../../shared/tickers.ts";
 import type { CheckResponse, Level } from "../../shared/types.ts";
 
@@ -9,11 +9,9 @@ declare const __BUILD__: string;
 
 const SOLANA_ADDR = /(?<![1-9A-HJ-NP-Za-km-z])[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9A-HJ-NP-Za-km-z])/g;
 
-/** What a post is checked by: its token address, or failing that its first Solana-looking $TICKER. */
-type Target = { kind: "ca"; value: string } | { kind: "symbol"; value: string };
 const targetKey = (t: Target) => `${t.kind}:${t.value}`;
 
-type State = { status: "loading" } | { status: "ok"; data: CheckResponse } | { status: "error"; msg: string };
+import type { Selection, State, Target } from "./messages.ts";
 const results = new Map<string, State>(); // key: target|since
 const waiters = new Map<string, Array<(s: State) => void>>();
 
@@ -57,105 +55,19 @@ function check(target: Target, since: number): Promise<State> {
   });
 }
 
-// ---- Panel (one shared, shadow-DOM isolated) ----
-const host = document.createElement("div");
-host.style.cssText = "position:fixed;z-index:2147483647;display:none;top:0;left:0";
-const shadow = host.attachShadow({ mode: "open" });
-shadow.innerHTML = `<style>${PANEL_CSS}</style><div id="root"></div>`;
-const root = shadow.getElementById("root")!;
-document.documentElement.appendChild(host);
+// ---- Side panel selection ----
+let selected: { key: string; selection: Omit<Selection, "state"> } | null = null;
 
-let hideTimer: number | undefined;
-let activeBadge: HTMLElement | null = null;
-let pinned = false;
-
-function placePanel(badge: HTMLElement) {
-  const r = badge.getBoundingClientRect();
-  const w = 340;
-  const left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
-  host.style.left = `${left}px`;
-  host.style.maxHeight = "none";
-  host.style.overflowY = "visible";
-  host.style.display = "block";
-  const h = host.offsetHeight;
-  // Never cover the badge: open below if it fits, else above, else on the roomier side with a scroll.
-  const spaceBelow = window.innerHeight - r.bottom - 14;
-  const spaceAbove = r.top - 14;
-  if (h <= spaceBelow) host.style.top = `${r.bottom + 6}px`;
-  else if (h <= spaceAbove) host.style.top = `${r.top - h - 6}px`;
-  else {
-    const below = spaceBelow >= spaceAbove;
-    const room = Math.max(120, below ? spaceBelow : spaceAbove);
-    host.style.maxHeight = `${room}px`;
-    host.style.overflowY = "auto";
-    host.style.top = `${below ? r.bottom + 6 : r.top - room - 6}px`;
-  }
+/** Tell the side panel which post to show. `open` must come from a click (user gesture). */
+function select(sel: Omit<Selection, "state">, open: boolean) {
+  selected = { key: sel.key, selection: sel };
+  const state = results.get(sel.key) ?? { status: "loading" as const };
+  chrome.runtime.sendMessage({ type: "select", open, selection: { ...sel, state } });
 }
 
-function show(badge: HTMLElement, state: State) {
-  queueMicrotask(follow);
-  root.innerHTML =
-    state.status === "ok"
-      ? state.data.kind === "ambiguous"
-        ? renderAmbiguous(state.data)
-        : renderPanel(state.data)
-      : state.status === "error"
-        ? renderError(state.msg)
-        : renderLoading();
-  placePanel(badge);
-}
-
-function hideSoon() {
-  if (pinned) return;
-  clearTimeout(hideTimer);
-  hideTimer = window.setTimeout(() => {
-    host.style.display = "none";
-    activeBadge = null;
-  }, 250);
-}
-
-host.addEventListener("mouseenter", () => clearTimeout(hideTimer));
-host.addEventListener("mouseleave", hideSoon);
-document.addEventListener("click", (e) => {
-  if (pinned && !host.contains(e.target as Node) && e.target !== activeBadge) {
-    pinned = false;
-    hideSoon();
-  }
-});
-function hideNow() {
-  clearTimeout(hideTimer);
-  host.style.display = "none";
-  activeBadge = null;
-  pinned = false;
-}
-
-// Keep the panel glued to its badge. While the panel is open, check the badge's position every frame
-// and re-place on any movement (scroll, X layout shifts, panel growing after first paint).
-// Close it once the badge leaves the screen.
-let tracking = false;
-let last = "";
-function follow() {
-  if (tracking) return;
-  tracking = true;
-  last = "";
-  const tick = () => {
-    if (!activeBadge || host.style.display === "none") {
-      tracking = false;
-      return;
-    }
-    const r = activeBadge.getBoundingClientRect();
-    if (!activeBadge.isConnected || r.bottom < 0 || r.top > window.innerHeight) {
-      tracking = false;
-      return hideNow();
-    }
-    const key = `${r.top}|${r.left}|${root.scrollHeight}|${window.innerHeight}`;
-    if (key !== last) {
-      last = key;
-      placePanel(activeBadge);
-    }
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+/** A check finished: refresh the side panel if it is showing that post. */
+function resolved(key: string) {
+  if (selected?.key === key) select(selected.selection, false);
 }
 
 // ---- Badge ----
@@ -193,9 +105,10 @@ const onScreen = new IntersectionObserver(
       const badge = e.target as HTMLElement;
       onScreen.unobserve(badge);
       const target = JSON.parse(badge.dataset.target!) as Target;
-      check(target, Number(badge.dataset.since)).then((s) => {
+      const since = Number(badge.dataset.since);
+      check(target, since).then((s) => {
         setBadge(badge, s);
-        if (activeBadge === badge) show(badge, s);
+        resolved(`${targetKey(target)}|${since}`);
       });
     }
   },
@@ -231,6 +144,14 @@ function findTextEl(article: HTMLElement): HTMLElement | null {
     article.querySelector<HTMLElement>('[data-testid="tweetText"]') ??
     article.querySelector<HTMLElement>('div[dir="auto"][lang]')
   );
+}
+
+function postUrl(article: HTMLElement): string | null {
+  for (const a of article.querySelectorAll<HTMLAnchorElement>('a[href*="/status/"]')) {
+    const m = a.getAttribute("href")!.match(/^\/[^/]+\/status\/\d{15,20}/);
+    if (m) return `https://x.com${m[0]}`;
+  }
+  return null;
 }
 
 function postTime(article: HTMLElement): number | null {
@@ -286,26 +207,22 @@ function attach(article: HTMLElement) {
   badge.dataset.target = JSON.stringify(target);
   badge.dataset.since = String(since);
   badge.innerHTML = `<span class="ec-dot"></span><span class="ec-label">Exit Check</span>`;
-  badge.title = "Exit Check: who's selling since this post";
+  badge.title = "Exit Check: click to see who's selling since this post";
   setBadge(badge, results.get(key) ?? { status: "loading" });
 
-  const open = () => {
-    clearTimeout(hideTimer);
-    activeBadge = badge;
-    const state = results.get(key) ?? { status: "loading" as const };
-    show(badge, state);
+  const sel = { key, target, since, postUrl: postUrl(article) };
+  const pick = (open: boolean) => {
+    select(sel, open);
     check(target, since).then((s) => {
       setBadge(badge, s);
-      if (activeBadge === badge) show(badge, s);
+      resolved(key);
     });
   };
-  badge.addEventListener("mouseenter", open);
-  badge.addEventListener("mouseleave", hideSoon);
+  badge.addEventListener("mouseenter", () => pick(false)); // preview in the side panel if it is open
   badge.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
-    pinned = true;
-    open();
+    pick(true); // opens the side panel
   });
 
   tracked.set(article, { since, badge, target });
