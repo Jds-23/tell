@@ -201,13 +201,16 @@ export function renderBuyBox(s: BuyBoxState): string {
     line = `You get <b class="num">~${compact(s.quote.outUi)}</b> ${esc(s.quote.symbol || s.symbol)}${note ? ` · ${note}` : ""}`;
   } else if (s.sol == null) line = "Pick an amount to see what you get.";
 
+  // Quote built for a wallet that can't do this trade (e.g. not enough SOL): say why, no Buy.
+  const txError = s.quote && !s.quote.transaction && s.quote.txError && s.phase === "idle" ? s.quote.txError : null;
   let status = "";
-  if (s.phase === "done" && s.signature)
+  if (txError) status = `<p class="buy-status err" role="alert">${esc(/insufficient/i.test(txError) ? `${txError} — top up SOL` : txError)}</p>`;
+  else if (s.phase === "done" && s.signature)
     status = `<p class="buy-status done"><span class="ok">Bought ✓</span><a href="https://solscan.io/tx/${esc(s.signature)}" target="_blank" rel="noopener">view on Solscan</a></p>`;
   else if (s.phase === "error" && s.error) status = `<p class="buy-status err" role="alert">${esc(s.error)}</p>`;
   else if (busy) status = `<p class="buy-status"><i class="pulse" aria-hidden="true"></i>${busy}</p>`;
 
-  const canBuy = s.sol != null && !busy && (!red || s.ack);
+  const canBuy = s.sol != null && !busy && !txError && (!red || s.ack);
   const label = s.phase === "error" ? (red ? "Try again anyway" : "Try again") : red ? "Buy anyway" : "Buy";
   return `<section class="buy" data-buy>
   <div class="buy-head"><h4>Buy $${esc(s.symbol)}</h4>${wallet}</div>

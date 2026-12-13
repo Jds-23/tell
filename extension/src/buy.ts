@@ -122,7 +122,10 @@ async function onBuy(key: string) {
       q = await quote(key, s.sol, taker);
       if (!q) return;
     }
-    if (!q.transaction) throw new Error("No transaction in the quote. Try again.");
+    if (!q.transaction) {
+      if (q.txError) return update(key, { phase: "idle" }); // box shows txError, Buy disabled
+      throw new Error("No transaction in the quote. Try again.");
+    }
     update(key, { phase: "signing", error: null });
     const { signedTx } = await walletCall({ type: "wallet:sign", tx: q.transaction });
     if (!signedTx) throw new Error("Wallet did not sign the transaction");
