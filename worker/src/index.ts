@@ -1,9 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { AmbiguousResult, CheckResponse } from "../../shared/types.ts";
 import { BuyFailure, execute, quote, sellQuote, type BuyKeys } from "./buy.ts";
-import { BalancesFailure, PUBLIC_RPC, balances } from "./balances.ts";
 import { HoldingsFailure, holdings } from "./holdings.ts";
-import { PricesFailure, prices } from "./prices.ts";
 import { privacyPageHtml } from "./privacyPage.ts";
 import { walletPageHtml } from "./walletPage.ts";
 import { CheckFailure, fetchCheck, makeCg, resolveTicker } from "./fetchCheck.ts";
@@ -47,24 +45,6 @@ export default {
       } catch (e) {
         if (e instanceof HoldingsFailure) return json({ error: e.message, code: e.status === 400 ? "bad_request" : "upstream" }, e.status);
         console.error("holdings error", e instanceof Error ? e.message : "unknown");
-        return json({ error: "Unexpected error", code: "upstream" }, 500);
-      }
-    }
-    if (url.pathname === "/prices") {
-      try {
-        return json(await prices(url.searchParams, env.COINGECKO_API_KEY), 200, { "cache-control": "no-store" });
-      } catch (e) {
-        if (e instanceof PricesFailure) return json({ error: e.message, code: e.status === 400 ? "bad_request" : "upstream" }, e.status);
-        return json({ error: "Unexpected error", code: "upstream" }, 500);
-      }
-    }
-    if (url.pathname === "/balances") {
-      // SOLANA_ALCHEMY_RPC (optional secret: the Alchemy URL with its key) beats the rate-limited public RPC.
-      const rpc = env.SOLANA_ALCHEMY_RPC || PUBLIC_RPC;
-      try {
-        return json(await balances(url.searchParams, rpc), 200, { "cache-control": "no-store" });
-      } catch (e) {
-        if (e instanceof BalancesFailure) return json({ error: e.message, code: e.status === 400 ? "bad_request" : "upstream" }, e.status);
         return json({ error: "Unexpected error", code: "upstream" }, 500);
       }
     }

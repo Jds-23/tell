@@ -10,7 +10,6 @@ export default defineConfig({
 		env: {
 			COINGECKO_API_KEY: bindings.secret(),
 			JUPITER_API_KEY: bindings.secret(),
-			SOLANA_ALCHEMY_RPC: bindings.secret(), // Alchemy Solana URL with its key; reads wallet balances
 		},
 	},
 });
