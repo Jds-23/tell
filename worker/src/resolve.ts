@@ -47,9 +47,19 @@ export function rankCandidates(search: any, ticker: string): Candidate[] {
   return [...byToken.values()].sort((a, b) => b.liquidityUsd - a.liquidityUsd || b.volume24hUsd - a.volume24hUsd);
 }
 
-/** Confident only when exactly one token uses the ticker. With several, the user picks: no guessing. */
+/** Top token must hold at least this many times the runner-up's liquidity to be picked without asking. */
+export const DOMINANCE = 10;
+/** ...and at least this much liquidity itself, so dust tokens never win by default. */
+export const MIN_LIQ_USD = 10_000;
+
+/**
+ * Confident when exactly one token uses the ticker, or when the top one is a clear winner
+ * (>= DOMINANCE x the runner-up's liquidity and >= MIN_LIQ_USD). Otherwise the user picks.
+ */
 export function decide(candidates: Candidate[]): Decision {
-  const [top] = candidates;
+  const [top, second] = candidates;
   if (!top) return { confident: false, top: null, candidates };
-  return { confident: candidates.length === 1, top, candidates };
+  if (!second) return { confident: true, top, candidates };
+  const dominant = top.liquidityUsd >= MIN_LIQ_USD && top.liquidityUsd >= DOMINANCE * second.liquidityUsd;
+  return { confident: dominant, top, candidates };
 }
