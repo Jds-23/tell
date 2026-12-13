@@ -44,10 +44,12 @@ function sellerLine(s: Seller): string {
 
 const yesNo = (v: boolean | null, yes: string, no: string) => (v == null ? "Unknown" : v ? yes : no);
 
-/** Note for ticker-only posts matched to the only Solana token using that ticker. */
+/** Note for ticker-only posts: matched to the only Solana token using that ticker, or the biggest of several. */
 function matchNote(res: Resolution | undefined): string {
   if (res?.via !== "ticker") return "";
-  return `<p class="match">No address in this post. Matched to the only $${esc(res.ticker ?? "")} on Solana.</p>`;
+  const t = esc(res.ticker ?? "");
+  const which = res.candidates > 1 ? `the biggest of ${res.candidates} $${t} tokens` : `the only $${t}`;
+  return `<p class="match">No address in this post. Matched to ${which} on Solana.</p>`;
 }
 
 /** Ticker shared by several tokens: the user taps one (data-pick-ca), then gets its full check. */
