@@ -99,6 +99,12 @@ describe("analyze", () => {
     expect(r.sellers[0].multiple).toBeCloseTo(30);
   });
 
+  it("says almost everyone instead of 10 in 10", () => {
+    const trades = Array.from({ length: 20 }, (_, k) => buy(`l${k}`, 100, 3));
+    const r = analyze(input(trades));
+    expect(r.verdict.headline).toBe("Almost everyone who bought since this post is losing money.");
+  });
+
   it("says too early to tell when there are few trades", () => {
     const r = analyze(input([buy("a", 10, 1)]));
     expect(r.verdict.level).toBe("unknown");

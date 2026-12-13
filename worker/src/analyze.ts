@@ -191,7 +191,10 @@ export function verdict(r: CheckResult): CheckResult["verdict"] {
   const { count, underwaterPct } = r.buyers;
   if (underwaterPct != null && count >= 10) {
     const inTen = Math.round(underwaterPct / 10);
-    const line = `${inTen} in 10 people who bought since this post are losing money.`;
+    const line =
+      inTen >= 10
+        ? "Almost everyone who bought since this post is losing money."
+        : `${inTen} in 10 people who bought since this post are losing money.`;
     if (underwaterPct >= 70) red.push(line);
     else if (underwaterPct >= 40) yellow.push(line);
   }
