@@ -14,6 +14,17 @@ export interface Seller {
   botLike: boolean;
 }
 
+/**
+ * Ticker auto-picked while another token with the same ticker is close in liquidity.
+ * caution: picked token has 3x to <5x the runner-up's liquidity. high: 2x to <3x.
+ */
+export interface Lookalike {
+  level: "caution" | "high";
+  ratio: number; // picked token's liquidity / runner-up's liquidity
+  ca: string; // runner-up
+  name: string;
+}
+
 /** How the post was matched to a token. */
 export interface Resolution {
   via: "address" | "ticker";
@@ -21,6 +32,7 @@ export interface Resolution {
   candidates: number; // distinct Solana tokens using the ticker
   confident: boolean;
   alternatives?: { ca: string; name: string; liquidityUsd: number }[];
+  lookalike?: Lookalike;
 }
 
 export interface CheckResult {
