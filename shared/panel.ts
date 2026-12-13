@@ -43,13 +43,13 @@ function sellerLine(s: Seller): string {
 
 const yesNo = (v: boolean | null, yes: string, no: string) => (v == null ? "Unknown" : v ? yes : no);
 
-/** "Matched to the most-traded $X on Solana" note for ticker-only posts. */
+/** Note for ticker-only posts matched to the only Solana token using that ticker. */
 function matchNote(res: Resolution | undefined): string {
   if (res?.via !== "ticker") return "";
-  const others = res.candidates > 1 ? ` · ${res.candidates} tokens share this ticker` : "";
-  return `<p class="match">No address in this post. Matched to the most-traded $${esc(res.ticker ?? "")} on Solana${others}.</p>`;
+  return `<p class="match">No address in this post. Matched to the only $${esc(res.ticker ?? "")} on Solana.</p>`;
 }
 
+/** Ticker shared by several tokens: the user taps one (data-pick-ca), then gets its full check. */
 export function renderAmbiguous(r: AmbiguousResult): string {
   const alts = r.resolution.alternatives ?? [];
   return `
@@ -59,19 +59,19 @@ export function renderAmbiguous(r: AmbiguousResult): string {
     ${BRAND_SLOT}
   </header>
   <section class="verdict">
-    <span class="pill">Which token?</span>
+    <span class="pill">Which one?</span>
     <p>${esc(r.verdict.headline)}</p>
   </section>
-  <section class="sellers">
-    <h4>Biggest tokens using this ticker</h4>
+  <section class="sellers picks">
+    <h4>Tap the one you meant. Biggest first.</h4>
     <ul>${alts
       .map(
         (a) =>
-          `<li><span class="who"><a href="https://www.geckoterminal.com/solana/tokens/${esc(a.ca)}" target="_blank" rel="noopener">${short(a.ca)}</a></span><span class="sold">${esc(a.name)}</span><span class="story">${usd(a.liquidityUsd)} in pools</span></li>`,
+          `<li><button type="button" data-pick-ca="${esc(a.ca)}" aria-label="Check ${esc(a.name)}, ${esc(a.ca)}"><span class="who"><span class="addr">${short(a.ca)}</span></span><span class="sold">${esc(a.name)}</span><span class="story">${usd(a.liquidityUsd)} in pools</span></button></li>`,
       )
       .join("")}</ul>
   </section>
-  <p class="match">Look for the token's address in the post or its replies. Scammers often copy popular tickers.</p>
+  <p class="match">No buy button until you pick one. Scammers copy popular tickers on purpose.</p>
   <footer>
     <span>Not financial advice</span>
     <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Data by CoinGecko</a>
@@ -295,6 +295,16 @@ ${LEVEL_CSS}
 .ec .sellers li:last-child{border-bottom-left-radius:24px;border-bottom-right-radius:24px}
 .ec .sellers li:first-child:hover{border-top-left-radius:14px;border-top-right-radius:14px}
 .ec .sellers li:last-child:hover{border-bottom-left-radius:14px;border-bottom-right-radius:14px}
+.ec .picks li{display:block;padding:0}
+.ec .picks button{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"who sold" "who story";align-items:center;column-gap:12px;
+  width:100%;margin:0;padding:10px 14px 10px 10px;border:0;border-radius:inherit;background:transparent;color:inherit;font:inherit;text-align:left;
+  cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ec .picks li:hover{background:var(--row-deep)}
+.ec .picks button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.ec .picks button:active{transform:scale(.98)}
+.ec .who .addr{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:14px;background:var(--row-deep);
+  font:500 12px/16px ui-monospace,SFMono-Regular,Menlo,monospace}
+.ec .picks li:hover .addr{background:var(--page)}
 .ec .who{grid-area:who}
 .ec .who a{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:14px;background:var(--row-deep);
   font:500 12px/16px ui-monospace,SFMono-Regular,Menlo,monospace;transition:border-radius var(--spring)}
@@ -371,6 +381,6 @@ ${LEVEL_CSS}
 @media (prefers-reduced-motion:reduce){
   .ec .pulse{animation:none}
   .ec *{transition:none!important}
-  .ec .go:active:not(:disabled){transform:none}
+  .ec .go:active:not(:disabled),.ec .picks button:active{transform:none}
 }
 `;

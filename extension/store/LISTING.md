@@ -32,7 +32,7 @@ Click a pill and the side panel shows, for that post:
 • The biggest sellers since the post, and whether they held the token before it was posted
 • A risk label: High risk, Be careful or Looks okay
 
-Posts that only mention a ticker are matched to the most-traded Solana token with that ticker, and Tell says when several tokens share it.
+Posts that only mention a ticker are matched to the Solana token with that ticker. If several tokens share it, Tell won't guess: you tap the one you meant, biggest first, and there is no buy button until you do.
 
 If you still want the token, you can buy it from the panel with your own Solana wallet. Tell opens your wallet to sign, and never sees your keys.
 

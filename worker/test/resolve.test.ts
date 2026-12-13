@@ -55,8 +55,8 @@ describe("decide", () => {
     expect(decide([c("A", 10)]).confident).toBe(true);
   });
 
-  it("is confident when the top token has at least 5x the next one's liquidity", () => {
-    expect(decide([c("A", 500), c("B", 100)]).confident).toBe(true);
+  it("never guesses when several tokens share the ticker, however big the top one is", () => {
+    expect(decide([c("A", 1_000_000), c("B", 100)]).confident).toBe(false);
     expect(decide([c("A", 499), c("B", 100)]).confident).toBe(false);
   });
 

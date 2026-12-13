@@ -69,13 +69,13 @@ export default {
         if (d.confident && d.top) {
           result = { ...(await fetchCheck(cg, d.top.ca, at)), kind: "check", resolution };
         } else {
-          const alternatives = d.candidates.slice(0, 3).map((c) => ({ ca: c.ca, name: c.name, liquidityUsd: c.liquidityUsd }));
+          const alternatives = d.candidates.slice(0, 5).map((c) => ({ ca: c.ca, name: c.name, liquidityUsd: c.liquidityUsd }));
           result = {
             kind: "ambiguous",
             ticker: symbol,
             since: at,
             resolution: { ...resolution, alternatives },
-            verdict: { level: "unknown", headline: `Several tokens use $${symbol} and this post has no address.`, reasons: [] },
+            verdict: { level: "unknown", headline: "Several tokens use this ticker, so I will not guess.", reasons: [] },
           } satisfies AmbiguousResult;
         }
       } else {

@@ -107,7 +107,7 @@ function setBadge(badge: HTMLElement, state: State) {
       : state.status === "error"
         ? BRAND.name
         : state.data.kind === "ambiguous"
-          ? "Which token?"
+          ? "Which one?"
           : LEVEL_LABEL[state.data.verdict.level];
 }
 

@@ -37,7 +37,7 @@
 **After**
 1. Every $cashtag on X gets a small badge from the browser extension.
 2. Hover it and a panel opens:
-   - **Which token this is.** It uses the contract address in the post if there is one. Otherwise it picks the most liquid matching token, with a warning if several tokens share the ticker.
+   - **Which token this is.** It uses the contract address in the post if there is one. Otherwise it uses the ticker if only one Solana token has it. If several do, it won't guess: you tap the one you meant (name, address, money in pools, biggest first), and there is no buy button until you do.
    - **Since this post:** the price change, live buy/sell pressure, and "**71% of wallets that bought since this post are underwater**."
    - **Who's selling into it:** "3 wallets up 30x have sold $48k since this was posted."
    - Liquidity and token security flags (mint and freeze authority).
