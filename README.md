@@ -40,11 +40,68 @@ flowchart LR
     WL -->|POST /buy/execute| W
 ```
 
-1. **Find the token.** The content script reads the post's text and cashtags and picks a token: a contract address in the post first, else the ticker ([`pickToken`](shared/tickers.ts#L72)). A ticker is looked up with CoinGecko's pool search and ranked ([`rankCandidates`](worker/src/resolve.ts#L27), [`decide`](worker/src/resolve.ts#L51)). The post's time comes from its ID.
+1. **Find the token.** The content script reads the post's text and cashtags and picks a token: a contract address in the post first, else the ticker ([`pickToken`](shared/tickers.ts#L72)). A ticker is looked up with CoinGecko's pool search and ranked ([`rankCandidates`](worker/src/resolve.ts#L29), [`decide`](worker/src/resolve.ts#L70)); see [Matching a ticker to a token](#matching-a-ticker-to-a-token). The post's time comes from its ID.
 2. **Fetch since the post.** The worker pulls every trade since the post time, the average buy price of each seller (top traders, then wallet PnL), the price at the minute of the post, and token info ([`fetchCheck`](worker/src/fetchCheck.ts#L169)).
 3. **Analyze.** It counts buyers since the post who are underwater, the sellers and whether they bought before the post, and the price change ([`analyze`](worker/src/analyze.ts#L79)).
-4. **Verdict.** Mint or freeze authority, a likely honeypot, ≥70% of buyers underwater or early wallets selling ≥30% of the buy volume make it red; smaller signals make it yellow ([`verdict`](worker/src/analyze.ts#L182)).
+4. **Verdict.** Mint or freeze authority, a likely honeypot, ≥70% of buyers underwater or early wallets selling ≥30% of the buy volume make it red; smaller signals make it yellow ([`verdict`](worker/src/analyze.ts#L182)). Every line is listed under [Verdict](#verdict).
 5. **Buy.** The worker gets a Jupiter order for the connected wallet and shows how far its price is over CoinGecko's ([`quote`](worker/src/buy.ts#L203)). Wallets don't inject into extension pages, so signing happens on a small page the worker serves at `/wallet`. The signed transaction goes to Jupiter through [`execute`](worker/src/buy.ts#L292). The worker holds no keys or funds.
+
+## Warnings and messages
+
+Every message the check shows, and what triggers it. `$TICKER`, `N`, `X%`, `$Y` and `Xx` stand for values filled in at run time.
+
+### Matching a ticker to a token
+
+Only when the post has no contract address. "Size" is a token's liquidity summed over its pools in CoinGecko's pool search (`/onchain/search/pools`, one page of 20 pools); ratio = top ÷ runner-up (runner-up at $0 counts as infinite). Rules in [`decide`](worker/src/resolve.ts#L70).
+
+| Condition | What the user sees | Text |
+|---|---|---|
+| Contract address in the post | That token's check, no match note | – |
+| Exactly one Solana token uses the ticker (any size) | Auto-pick | "No address in this post. Matched to the only $TICKER on Solana." |
+| Top ≥ $10k and ratio ≥ 5 | Auto-pick | "No address in this post. Matched to the biggest of N $TICKER tokens on Solana." |
+| Top ≥ $10k and 3 ≤ ratio < 5 | Auto-pick + yellow lookalike line | Match note as above, plus "Another $TICKER token is a similar size (Xx smaller). Make sure this is the one you mean." |
+| Top ≥ $10k and 2 ≤ ratio < 3 | Auto-pick + red lookalike line, which becomes the headline | Match note as above, plus "Two $TICKER tokens are close in size: the other is only Xx smaller. Check the address before you buy." |
+| Top < $10k, or ratio < 2 | "Which one?" picker (up to 5 tokens, biggest first, each with "$Y in pools"); no buy button | Header "N tokens on Solana", headline "Several tokens use this ticker, so I will not guess.", "Tap the one you meant. Biggest first.", "No buy button until you pick one. Scammers copy popular tickers on purpose." Tapping one runs the check by address. |
+
+### Verdict
+
+Pill labels ([`LEVEL_LABEL`](shared/panel.ts#L27)), used on the X pill and in the panel. While loading the X pill reads "Checking…"; an ambiguous ticker reads "Which one?"; an error shows the brand name "Tell".
+
+| Level (pill) | Message | Condition |
+|---|---|---|
+| red ("High risk") | "Two $TICKER tokens are close in size: the other is only Xx smaller. Check the address before you buy." | Lookalike at 2 ≤ ratio < 3 (always listed first) |
+| red | "You may not be able to sell this token." | CoinGecko flags a honeypot |
+| red | "The creator can still create more of this token." | Mint authority set |
+| red | "The creator can freeze your tokens." | Freeze authority set |
+| red | "N in 10 people who bought since this post are losing money." ("Almost everyone who bought since this post is losing money." when N rounds to 10) | ≥ 10 buyers since the post and ≥ 70% underwater |
+| red | "Wallets that bought cheaper, before this post, sold $Y to buyers since." | Early wallets sold ≥ $1,000 and ≥ 30% of buy volume since the post |
+| yellow ("Be careful") | Same buyers line as above | ≥ 10 buyers and 40–70% underwater |
+| yellow | "Wallets that bought cheaper, before this post, sold $Y since." | Early wallets sold ≥ $1,000 but < 30% of buy volume |
+| yellow | "Price is down X% since this post." | Price down ≥ 30% since the post |
+| yellow | "Selling $500 would drop the price about X%." | Estimated impact of a $500 sell into the main pool ≥ 3% |
+| yellow | "The creator still holds X% of the supply." | Creator holds ≥ 10% |
+| yellow | "Another $TICKER token is a similar size (Xx smaller). Make sure this is the one you mean." | Lookalike at 3 ≤ ratio < 5 |
+| unknown ("Not enough data") | "Too early to tell: very few trades since this post." | No red reasons, and < 20 trades or < 5 buyers since the post |
+| green ("Looks okay") | "No major warning signs since this post." | No red or yellow reasons, and enough trades |
+
+- **Headline.** Any red reason makes the level red and the first red reason the headline (the close lookalike is put first, so it leads). Otherwise thin data gives "unknown", then the first yellow reason gives yellow, else green. Every other red and yellow reason is listed under the verdict; a thin check still lists its yellow reasons.
+- **Red needs an ack to buy.** The buy button reads "Buy anyway" ("Try again anyway" after a failure) and stays disabled until the user ticks "I read who's selling".
+
+### Errors
+
+Shown in the panel under a "Couldn't check" pill ([`renderError`](shared/panel.ts#L146)).
+
+| Code | Message | Condition |
+|---|---|---|
+| `not_solana` | "SOL is Solana's own coin, not a pool token, so there's nothing to check here." | Ticker is `$SOL` |
+| `not_solana` | "$TICKER isn't a Solana token. Tell looks at Solana tokens." | Ticker on the built-in skip list of big non-Solana coins and stablecoins (BTC, ETH, USDC, …) |
+| `not_found` | "No Solana token found for $TICKER." | Pool search has no Solana token with that symbol |
+| `not_found` | "Token not found on CoinGecko" | CoinGecko returns 404 for the address |
+| `too_old` | "Post is older than 30 days; Tell only looks at the last 30 days." | Post time more than 30 days ago |
+| `bad_request` | "symbol must be a ticker like PUNCH" / "Pass ca (a Solana token address) or symbol (a ticker)" / "since must be a unix timestamp (seconds)" | Malformed request |
+| `upstream` | "CoinGecko `status` on `path`: …" in the extension; "Couldn't reach CoinGecko. Try again in a moment." on `/try` | CoinGecko error (502), or "Unexpected error" (500) |
+
+On `/try`, a failed fetch to the worker shows "Couldn't reach Tell. Check your connection and try again."
 
 ## Built with CoinGecko
 
