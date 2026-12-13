@@ -121,6 +121,30 @@ export interface SellQuote {
   quotedAt: number;
 }
 
+/** One token the wallet holds (GET /holdings): CoinGecko wallet balances joined with wallet PnL. */
+export interface Holding {
+  ca: string;
+  symbol: string;
+  name: string;
+  decimals: number;
+  amountRaw: string; // held, raw units
+  priceUsd: number | null;
+  valueUsd: number | null;
+  // From CoinGecko wallet PnL; null when it has no trades for this token (airdrop, transfer) or PnL failed.
+  avgBuyUsd: number | null;
+  unrealizedUsd: number | null;
+  realizedUsd: number | null;
+}
+
+/** GET /holdings?owner=<wallet> */
+export interface HoldingsRes {
+  owner: string;
+  sol: { raw: string; usd: number | null } | null; // native SOL, kept out of holdings
+  holdings: Holding[]; // biggest value first
+  pnl: boolean; // false: PnL call failed, so the PnL fields are all null
+  asOf: number;
+}
+
 /** POST /buy/execute body */
 export interface BuyExecuteReq {
   requestId: string;
