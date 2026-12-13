@@ -47,7 +47,7 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
       await later(250);
       if (q.get('buyfail') === 'quote') return { ok: false, body: FAIL };
       const priceSol = 0.0000021, outUi = msg.sol / priceSol, nofunds = msg.taker && q.get('nofunds');
-      return { ok: true, body: { ca: msg.ca, symbol: 'PUNCH', inLamports: String(Math.round(msg.sol * 1e9)), outAmount: String(Math.round(outUi * 1e6)),
+      return { ok: true, body: { ca: msg.ca, symbol: msg.ca.startsWith('NV2R') ? 'PUNCH' : 'TRUMP', inLamports: String(Math.round(msg.sol * 1e9)), outAmount: String(Math.round(outUi * 1e6)),
         outUi, decimals: 6, priceUsdJup: 0.00042, priceUsdMarket: 0.00041, overMarketPct: 2.4,
         requestId: 'req-' + Math.random().toString(36).slice(2, 8), transaction: msg.taker && !nofunds ? 'AAAA' : null,
         ...(nofunds ? { txError: 'Insufficient funds' } : {}), quotedAt: Date.now() } };
