@@ -3,6 +3,8 @@
 import { LEVEL_LABEL, PANEL_CSS, renderError, renderLoading, renderPanel } from "../../shared/panel.ts";
 import type { CheckResult, Level } from "../../shared/types.ts";
 
+declare const __API__: string;
+
 const SOLANA_ADDR = /(?<![1-9A-HJ-NP-Za-km-z])[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9A-HJ-NP-Za-km-z])/g;
 const SEEN = "ecSeen";
 
@@ -126,14 +128,33 @@ const onScreen = new IntersectionObserver(
   { rootMargin: "200px" },
 );
 
+/** Everything in a tweet that might hold a token address: visible text plus link targets and labels
+ *  (X renders "solana:<address>" smart cashtags as a chip, so the address is only in attributes). */
+function tweetHaystack(article: HTMLElement, textEl: HTMLElement): string {
+  const parts = [textEl.innerText];
+  for (const el of article.querySelectorAll<HTMLElement>("a[href], [aria-label], [title]")) {
+    const href = el.getAttribute("href");
+    if (href) {
+      try {
+        parts.push(decodeURIComponent(href));
+      } catch {
+        parts.push(href);
+      }
+    }
+    parts.push(el.getAttribute("aria-label") ?? "", el.getAttribute("title") ?? "");
+  }
+  return parts.join(" ");
+}
+
 function attach(article: HTMLElement) {
   if (article.dataset[SEEN]) return;
-  article.dataset[SEEN] = "1";
   const textEl = article.querySelector<HTMLElement>('[data-testid="tweetText"]');
   const time = article.querySelector("time")?.getAttribute("datetime");
-  if (!textEl || !time) return;
-  const ca = findTokenAddress(textEl.innerText);
+  if (!textEl || !time) return; // not rendered yet; a later mutation will retry
+  article.dataset[SEEN] = "1";
+  const ca = findTokenAddress(tweetHaystack(article, textEl));
   if (!ca) return;
+  console.info("[Exit Check] token found", ca, "posted", time);
   const since = Math.floor(Date.parse(time) / 1000);
 
   const badge = document.createElement("span");
@@ -142,6 +163,7 @@ function attach(article: HTMLElement) {
   badge.dataset.since = String(since);
   badge.innerHTML = `<span class="ec-dot"></span><span class="ec-label">Exit Check</span>`;
   badge.title = "Exit Check: who's selling since this post";
+  setBadge(badge, results.get(`${ca}|${since}`) ?? { status: "loading" });
 
   const open = () => {
     clearTimeout(hideTimer);
@@ -162,8 +184,12 @@ function attach(article: HTMLElement) {
     open();
   });
 
-  const cashtag = textEl.querySelector<HTMLElement>('a[href*="%24"]');
-  if (cashtag) cashtag.after(badge);
+  // Place after the link that carries the address (smart cashtag chip), else after a $cashtag, else at the end.
+  const links = [...textEl.querySelectorAll<HTMLElement>("a[href]")];
+  const anchor =
+    links.find((a) => (a.getAttribute("href") ?? "").includes(ca)) ??
+    links.find((a) => /%24|\$/.test(a.getAttribute("href") ?? ""));
+  if (anchor) anchor.after(badge);
   else textEl.appendChild(badge);
   onScreen.observe(badge);
 }
@@ -172,7 +198,14 @@ function scan(rootNode: ParentNode) {
   rootNode.querySelectorAll<HTMLElement>('article[data-testid="tweet"]').forEach(attach);
 }
 
+console.info("[Exit Check] active, API:", __API__);
 scan(document);
 new MutationObserver((muts) => {
-  for (const m of muts) for (const n of m.addedNodes) if (n instanceof HTMLElement) scan(n.parentElement ?? n);
+  for (const m of muts)
+    for (const n of m.addedNodes) {
+      if (!(n instanceof HTMLElement)) continue;
+      const inside = n.closest<HTMLElement>('article[data-testid="tweet"]');
+      if (inside) attach(inside);
+      else scan(n);
+    }
 }).observe(document.body, { childList: true, subtree: true });
