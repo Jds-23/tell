@@ -49,8 +49,8 @@ export default {
       }
     }
     if (url.pathname === "/balances") {
-      // SOLANA_RPC_URL (optional secret, e.g. a Helius URL) beats the rate-limited public RPC.
-      const rpc = (env as unknown as { SOLANA_RPC_URL?: string }).SOLANA_RPC_URL || PUBLIC_RPC;
+      // SOLANA_ALCHEMY_RPC (optional secret: the Alchemy URL with its key) beats the rate-limited public RPC.
+      const rpc = env.SOLANA_ALCHEMY_RPC || PUBLIC_RPC;
       try {
         return json(await balances(url.searchParams, rpc), 200, { "cache-control": "no-store" });
       } catch (e) {
