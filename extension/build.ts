@@ -53,6 +53,10 @@ async function build() {
   // The Tell wallet page (API /wallet) reports back to the extension; only that origin may message it.
   const manifest = await Bun.file("dist/manifest.json").json();
   manifest.externally_connectable = { matches: [`${new URL(API).origin}/*`] };
+  // Store builds reach only the production API: no workers.dev wildcard, no localhost.
+  if (!["localhost", "127.0.0.1"].includes(new URL(API).hostname)) {
+    manifest.host_permissions = [`${new URL(API).origin}/*`];
+  }
   await Bun.write("dist/manifest.json", JSON.stringify(manifest, null, 2));
   // Side panel styles: the shared panel CSS, stretched to the panel's width.
   const { PANEL_CSS } = await import("../shared/panel.ts");

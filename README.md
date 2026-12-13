@@ -1,6 +1,6 @@
 # Tell (Exit Check)
 
-See who's selling to you before you tap buy. A Chrome extension adds a pill to X posts that mention a Solana token. Click it and the side panel shows who has sold since the post, using CoinGecko onchain data. From the same panel you can buy the token with your own wallet through Jupiter.
+Spot the tell before you buy. Every shill post is a bluff; Tell shows who's selling to you. A Chrome extension adds a pill to X posts that mention a Solana token. Click it and the side panel shows who has sold since the post, using CoinGecko onchain data. From the same panel you can buy the token with your own wallet through Jupiter.
 
 - `worker/` — Cloudflare Worker API: `GET /check`, `GET /buy/quote`, `POST /buy/execute`.
 - `extension/` — MV3 Chrome extension (content script on x.com, side panel, Phantom bridge).
