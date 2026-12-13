@@ -2,12 +2,21 @@
 <!-- Dev fixture: mimics X's tweet DOM so the content script can be tested without logging in.
      Serve the extension folder (python3 -m http.server 5500) and open /dev/fixture.html. -->
 <html><head><meta charset="utf-8"><title>Exit Check fixture</title>
-<style>body{background:#000;color:#e7e9ea;font:15px -apple-system,sans-serif;max-width:600px;margin:40px auto}
+<link rel="stylesheet" href="../dist/sidepanel.css">
+<style>body{background:#000;color:#e7e9ea;font:15px -apple-system,sans-serif;max-width:600px;margin:40px auto 40px 60px}
+#sidepanel{position:fixed;top:0;right:0;width:360px;height:100vh;overflow:auto;background:#16181c;border-left:1px solid #2f3336}
 article{border:1px solid #2f3336;padding:12px 16px;margin:0 0 12px}a{color:#1d9bf0;text-decoration:none}</style>
 <script>
   window.EC_API = new URLSearchParams(location.search).get('api');
-  // Stub of chrome.runtime that calls the local worker directly.
-  window.chrome = { runtime: { lastError: null, sendMessage(msg, cb) {
+  // Stub of chrome.runtime + storage.session: calls the worker directly and feeds the in-page side panel.
+  const store = {}, listeners = [];
+  const session = {
+    get: async (k) => ({ [k]: store[k] }),
+    set: async (o) => { const changes = {}; for (const k in o) { changes[k] = { newValue: o[k] }; store[k] = o[k]; } listeners.forEach(l => l(changes)); },
+    onChanged: { addListener: (l) => listeners.push(l) },
+  };
+  window.chrome = { storage: { session }, runtime: { lastError: null, sendMessage(msg, cb) {
+    if (msg.type === 'select') { window.lastOpen = msg.open; session.set({ selection: msg.selection }); return; }
     const who = msg.ca ? `ca=${msg.ca}` : `symbol=${msg.symbol}`;
     fetch(`${window.EC_API||'http://localhost:8787'}/check?${who}&since=${msg.since}`)
       .then(async r => cb({ ok: r.ok, body: await r.json() }))
@@ -15,6 +24,7 @@ article{border:1px solid #2f3336;padding:12px 16px;margin:0 0 12px}a{color:#1d9b
   } } };
 </script></head><body>
 <div id="feed"></div>
+<aside id="sidepanel"><div id="context"></div><div id="root"></div></aside>
 <script>
   const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   const tweets = [
@@ -53,6 +63,7 @@ article{border:1px solid #2f3336;padding:12px 16px;margin:0 0 12px}a{color:#1d9b
   <a href="/Defi_professor2/status/2131889856876036264">Dec 12</a>
 </article>
 <script src="../dist/content.js"></script>
+<script src="../dist/sidepanel.js"></script>
 <script>
   // Simulate X re-rendering the tweet text (wipes injected nodes), like React does on x.com.
   const rerender = () => { const d = document.querySelector('article:last-of-type div[lang]'); d.innerHTML = d.innerHTML.replace(/<span class="ec-badge"[\s\S]*?<\/span><\/span>/, ''); d.innerHTML = d.innerHTML; };
