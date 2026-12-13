@@ -35,6 +35,12 @@ export interface Resolution {
   lookalike?: Lookalike;
 }
 
+/** Close prices from the top pool, oldest first, covering about as long before the post as after. */
+export interface PriceChart {
+  points: [t: number, closeUsd: number][]; // unix seconds
+  tf: string; // candle size, e.g. "5m", "1h"
+}
+
 export interface CheckResult {
   kind?: "check";
   resolution?: Resolution;
@@ -42,6 +48,7 @@ export interface CheckResult {
   since: number; // unix seconds, post time
   asOf: number; // unix seconds
   price: { atPost: number | null; now: number; changePct: number | null };
+  chart?: PriceChart | null; // price before and after the post; missing on old results
   buyers: { count: number; underwater: number; underwaterPct: number | null };
   sellers: Seller[]; // top sellers since post, bots excluded first
   earlySellUsd: number; // sold since post by (non-bot) wallets that held before the post
