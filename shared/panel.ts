@@ -155,7 +155,6 @@ export interface BuyBoxState {
   phase: BuyPhase;
   quote: BuyQuote | null;
   pubkey: string | null; // connected wallet
-  walletChoices: string[] | null; // Switch wallet: wallets to pick from (null: picker closed)
   ack: boolean; // "I read who's selling" (red verdicts only)
   signature: string | null;
   error: string | null;
@@ -178,8 +177,8 @@ export function marketNote(p: number | null): string {
 
 const BUSY: Partial<Record<BuyPhase, string>> = {
   quoting: "Getting a price…",
-  connecting: "Connecting wallet…",
-  signing: "Approve in Phantom…",
+  connecting: "Pick a wallet in the Tell tab…",
+  signing: "Approve in your wallet…",
   sending: "Sending…",
 };
 
@@ -189,13 +188,8 @@ export function renderBuyBox(s: BuyBoxState): string {
   const locked = s.phase === "connecting" || s.phase === "signing" || s.phase === "sending";
   const red = s.level === "red";
   const wallet = s.pubkey
-    ? `<span class="wallet-row"><span class="wallet" title="${esc(s.pubkey)}">${short(s.pubkey)}</span><button type="button" class="switch" data-buy-switch aria-expanded="${!!s.walletChoices}"${locked ? " disabled" : ""}>Switch</button></span>`
+    ? `<span class="wallet-row"><span class="wallet" title="${esc(s.pubkey)}">${short(s.pubkey)}</span><button type="button" class="switch" data-buy-switch${locked ? " disabled" : ""}>Switch</button></span>`
     : `<button type="button" class="connect" data-buy-connect${locked ? " disabled" : ""}>Connect wallet</button>`;
-  const picker = s.walletChoices
-    ? `<div class="wallets" role="group" aria-label="Choose a wallet">${s.walletChoices
-        .map((n) => `<button type="button" class="pick" data-buy-wallet="${esc(n)}">${esc(n)}</button>`)
-        .join("")}<button type="button" class="switch" data-buy-wallet-cancel>Cancel</button></div>`
-    : "";
   const chips = BUY_PRESETS_SOL.map(
     (v) =>
       `<button type="button" class="amt" data-buy-sol="${v}" aria-pressed="${s.sol === v}"${locked ? " disabled" : ""}>${v} SOL</button>`,
@@ -220,7 +214,7 @@ export function renderBuyBox(s: BuyBoxState): string {
   const label =
     s.phase === "error" ? (red ? "Try again anyway" : "Try again") : s.phase === "done" ? "Buy again" : red ? "Buy anyway" : "Buy";
   return `<section class="buy" data-buy>
-  <div class="buy-head"><h4>Buy $${esc(s.symbol)}</h4>${wallet}</div>${picker}
+  <div class="buy-head"><h4>Buy $${esc(s.symbol)}</h4>${wallet}</div>
   <div class="amts" role="group" aria-label="Amount to spend">${chips}</div>
   <p class="quote" aria-live="polite">${line}</p>
   ${red ? `<label class="ack"><input type="checkbox" data-buy-ack${s.ack ? " checked" : ""}${locked ? " disabled" : ""}><span>I read who's selling</span></label>` : ""}
@@ -335,9 +329,6 @@ ${LEVEL_CSS}
 .ec .switch{height:28px;padding:0 8px;border-radius:14px;background:transparent;color:var(--ink);font-size:12px;line-height:16px;font-weight:500;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1.5px}
 .ec .switch:hover:not(:disabled){text-decoration-thickness:2.5px}
 .ec .switch:disabled{opacity:.5}
-.ec .wallets{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px}
-.ec .pick{height:32px;padding:0 14px;border-radius:16px;background:var(--page);color:var(--ink);font-size:13px;line-height:16px;font-weight:600;transition:border-radius var(--spring)}
-.ec .pick:hover{border-radius:8px}
 .ec .amts{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
 .ec .amt{height:40px;padding:0 8px;border-radius:6px;background:var(--page);color:var(--ink);font-size:14px;line-height:20px;font-weight:600;
   font-variant-numeric:tabular-nums;transition:border-radius var(--spring),background var(--ease),color var(--ease)}

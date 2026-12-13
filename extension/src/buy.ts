@@ -74,7 +74,6 @@ function paint() {
 
 function focusKey(el: HTMLElement): string | null {
   if (el.dataset.buySol) return `[data-buy-sol="${el.dataset.buySol}"]`;
-  if (el.dataset.buyWallet) return `[data-buy-wallet="${CSS.escape(el.dataset.buyWallet)}"]`;
   for (const k of ["data-buy-connect", "data-buy-switch", "data-buy-go", "data-buy-ack"]) if (el.hasAttribute(k)) return `[${k}]`;
   return null;
 }
@@ -170,36 +169,6 @@ async function onBuy(key: string) {
   }
 }
 
-/** Switch wallet: pick among installed wallets, or reconnect the only one (choose the account in it). */
-async function onSwitch(key: string) {
-  const s = states.get(key)!;
-  if (s.walletChoices) return update(key, { walletChoices: null });
-  update(key, { error: null, phase: s.phase === "error" ? "idle" : s.phase });
-  try {
-    const { wallets = [] } = await walletCall({ type: "wallet:list" });
-    if (wallets.length > 1) update(key, { walletChoices: wallets });
-    else await switchTo(key, wallets[0]);
-  } catch (e) {
-    update(key, { phase: "error", error: (e as Error).message });
-  }
-}
-
-async function switchTo(key: string, name: string | undefined) {
-  const s = states.get(key)!;
-  update(key, { walletChoices: null, phase: "connecting", error: null, quote: null, quoteTaker: null, signature: null });
-  try {
-    await walletCall({ type: "wallet:disconnect" }).catch(() => {});
-    setWallet(null);
-    const { pubkey } = await walletCall({ type: "wallet:connect", ...(name ? { name } : {}) });
-    if (!pubkey) throw new Error("Wallet did not share an address");
-    setWallet(pubkey);
-    if (s.sol != null) await pick(key, s.sol);
-    else update(key, { phase: "idle" });
-  } catch (e) {
-    update(key, { phase: "error", error: (e as Error).message });
-  }
-}
-
 // ---- public ----
 
 /** Wire event delegation on the panel root once and load the remembered wallet. */
@@ -221,16 +190,14 @@ export function initBuy(el: HTMLElement) {
   });
   root.addEventListener("click", (ev) => {
     const t = (ev.target as HTMLElement).closest<HTMLElement>(
-      "[data-buy-sol],[data-buy-connect],[data-buy-go],[data-buy-switch],[data-buy-wallet],[data-buy-wallet-cancel]",
+      "[data-buy-sol],[data-buy-connect],[data-buy-go],[data-buy-switch]",
     );
     const key = current;
     if (!t || !key || !root.contains(t) || (t as HTMLButtonElement).disabled) return;
     if (t.dataset.buySol) pick(key, Number(t.dataset.buySol));
     else if (t.hasAttribute("data-buy-connect")) onConnect(key);
     else if (t.hasAttribute("data-buy-go")) onBuy(key);
-    else if (t.hasAttribute("data-buy-switch")) onSwitch(key);
-    else if (t.dataset.buyWallet) switchTo(key, t.dataset.buyWallet);
-    else if (t.hasAttribute("data-buy-wallet-cancel")) update(key, { walletChoices: null });
+    else if (t.hasAttribute("data-buy-switch")) onConnect(key); // the wallet tab lists every wallet
   });
   root.addEventListener("change", (ev) => {
     const t = ev.target as HTMLInputElement;
@@ -260,7 +227,6 @@ export function syncBuy(sel: Selection | undefined) {
       quote: null,
       quoteTaker: null,
       pubkey: null,
-      walletChoices: null,
       ack: false,
       signature: null,
       error: null,

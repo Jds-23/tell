@@ -41,7 +41,6 @@ async function build() {
   const results = await Promise.all([
     Bun.build({ ...common, entrypoints: ["src/content.ts"], format: "iife" }),
     Bun.build({ ...common, entrypoints: ["src/sidepanel.ts"], format: "iife" }),
-    Bun.build({ ...common, entrypoints: ["src/wallet.ts"], format: "iife" }), // main-world Wallet Standard bridge
     Bun.build({ ...common, entrypoints: ["src/background.ts"], format: "esm" }),
   ]);
   for (const res of results) {
@@ -51,6 +50,10 @@ async function build() {
     }
   }
   cpSync("public", "dist", { recursive: true });
+  // The Tell wallet page (API /wallet) reports back to the extension; only that origin may message it.
+  const manifest = await Bun.file("dist/manifest.json").json();
+  manifest.externally_connectable = { matches: [`${new URL(API).origin}/*`] };
+  await Bun.write("dist/manifest.json", JSON.stringify(manifest, null, 2));
   // Side panel styles: the shared panel CSS, stretched to the panel's width.
   const { PANEL_CSS } = await import("../shared/panel.ts");
   await Bun.write("dist/sidepanel.css", PANEL_CSS + SIDEPANEL_CSS);

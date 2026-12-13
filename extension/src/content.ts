@@ -12,7 +12,7 @@ const SOLANA_ADDR = /(?<![1-9A-HJ-NP-Za-km-z])[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9
 
 const targetKey = (t: Target) => `${t.kind}:${t.value}`;
 
-import { WALLET_CHANNEL, WALLET_TYPES, type Selection, type WalletChanged, type State, type Target, type WalletEnvelope, type WalletMsg, type WalletReply } from "./messages.ts";
+import type { Selection, State, Target } from "./messages.ts";
 const results = new Map<string, State>(); // key: target|since
 const waiters = new Map<string, Array<(s: State) => void>>();
 
@@ -258,43 +258,3 @@ new MutationObserver((muts) => {
   }
   touched.forEach(attach);
 }).observe(document.body, { childList: true, subtree: true });
-
-// ---- Wallet relay ----
-// The side panel can't see Phantom, so background forwards wallet:* here; we pass it to the main-world
-// wallet.ts over window.postMessage and wait for the reply with the same nonce.
-const WALLET_TIMEOUT_MS = { "wallet:list": 5_000, "wallet:connect": 60_000, "wallet:disconnect": 10_000, "wallet:sign": 120_000 } as const;
-
-function walletRequest(msg: WalletMsg): Promise<WalletReply> {
-  const id = crypto.randomUUID();
-  return new Promise((resolve) => {
-    const done = (reply: WalletReply) => {
-      clearTimeout(timer);
-      window.removeEventListener("message", onMessage);
-      resolve(reply);
-    };
-    const onMessage = (e: MessageEvent) => {
-      if (e.source !== window || e.origin !== location.origin) return;
-      const env = e.data as WalletEnvelope | null;
-      if (env?.channel === WALLET_CHANNEL && env.dir === "res" && env.id === id && env.reply) done(env.reply);
-    };
-    const timer = setTimeout(() => done({ ok: false, error: "Wallet did not respond in time" }), WALLET_TIMEOUT_MS[msg.type]);
-    window.addEventListener("message", onMessage);
-    const req: WalletEnvelope = { channel: WALLET_CHANNEL, dir: "req", id, msg };
-    window.postMessage(req, location.origin);
-  });
-}
-
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (!WALLET_TYPES.has(msg?.type)) return;
-  walletRequest(msg as WalletMsg).then(sendResponse);
-  return true; // async response
-});
-
-// Account switched (or disconnected) in the wallet: let the panel know so it quotes for the right account.
-window.addEventListener("message", (e: MessageEvent) => {
-  if (e.source !== window || e.origin !== location.origin) return;
-  const env = e.data as WalletEnvelope | null;
-  if (env?.channel !== WALLET_CHANNEL || env.dir !== "evt" || !env.reply?.ok) return;
-  const changed: WalletChanged = { type: "wallet:changed", pubkey: env.reply.pubkey ?? null, name: env.reply.name ?? null };
-  chrome.runtime.sendMessage(changed);
-});

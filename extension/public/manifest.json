@@ -11,9 +11,7 @@
   },
   "host_permissions": [
     "https://*.workers.dev/*",
-    "http://localhost:8787/*",
-    "https://x.com/*",
-    "https://twitter.com/*"
+    "http://localhost:8787/*"
   ],
   "background": {
     "service_worker": "background.js",
@@ -29,17 +27,6 @@
         "content.js"
       ],
       "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://x.com/*",
-        "https://twitter.com/*"
-      ],
-      "js": [
-        "wallet.js"
-      ],
-      "world": "MAIN",
-      "run_at": "document_start"
     }
   ],
   "permissions": [

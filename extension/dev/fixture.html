@@ -59,13 +59,10 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
       if (fail) { failedOnce = true; return { ok: false, body: FAIL }; }
       return { ok: true, body: { signature: '5fakeSigWz3d8qJ1vN9Kx2mPq7rT4uY6hB8cD0eF', status: 'Success' } };
     }
-    // Stub wallets. ?wallets=1 shows one wallet (Switch reconnects it, moving to its next account);
+    // Stub of the Tell wallet page. Each connect (Connect / Switch) moves to the next stub account;
     // ?acctswitch=1 makes the first sign find the wallet on another account (panel re-quotes and retries).
-    if (msg.type === 'wallet:list') return later(100, { ok: true, wallets: WALLETS.slice(0, Number(q.get('wallets') || WALLETS.length)) });
-    if (msg.type === 'wallet:disconnect') { stubAcct = null; return later(100, { ok: true }); }
     if (msg.type === 'wallet:connect') {
-      if (msg.name) stubWallet = msg.name;
-      if (!stubAcct) stubAcct = ACCOUNTS[stubWallet][stubIdx++ % 2];
+      stubAcct = ACCOUNTS[stubWallet][stubIdx++ % 2];
       return later(300, { ok: true, pubkey: stubAcct, name: stubWallet });
     }
     if (msg.type === 'wallet:sign') {
@@ -74,7 +71,6 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
       return later(500, { ok: true, pubkey: stubAcct, name: stubWallet, signedTx: msg.tx });
     }
   };
-  const WALLETS = ['Phantom', 'Solflare'];
   const ACCOUNTS = { Phantom: ['7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU', 'HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH'],
                      Solflare: ['9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM', '5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9'] };
   let stubWallet = 'Phantom', stubAcct = null, stubIdx = 0, switchedOnce = false;
