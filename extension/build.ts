@@ -6,7 +6,7 @@ const API = process.env.EXIT_CHECK_API ?? "http://localhost:8787";
 async function build() {
   rmSync("dist", { recursive: true, force: true });
   mkdirSync("dist");
-  const common = { outdir: "dist", target: "browser" as const, define: { __API__: JSON.stringify(API) } };
+  const common = { outdir: "dist", target: "browser" as const, define: { __API__: JSON.stringify(API), __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16)) } };
   // Content scripts run as classic scripts -> IIFE. The service worker is a module.
   const results = await Promise.all([
     Bun.build({ ...common, entrypoints: ["src/content.ts"], format: "iife" }),

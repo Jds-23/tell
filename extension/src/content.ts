@@ -5,6 +5,7 @@ import { NATIVE, NOT_CHECKABLE, tickerFromHref } from "../../shared/tickers.ts";
 import type { CheckResponse, Level } from "../../shared/types.ts";
 
 declare const __API__: string;
+declare const __BUILD__: string;
 
 const SOLANA_ADDR = /(?<![1-9A-HJ-NP-Za-km-z])[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9A-HJ-NP-Za-km-z])/g;
 
@@ -92,6 +93,7 @@ function placePanel(badge: HTMLElement) {
 }
 
 function show(badge: HTMLElement, state: State) {
+  queueMicrotask(follow);
   root.innerHTML =
     state.status === "ok"
       ? state.data.kind === "ambiguous"
@@ -127,23 +129,34 @@ function hideNow() {
   pinned = false;
 }
 
-// Keep the panel glued to its badge: re-place on scroll/resize and whenever the panel's size changes
-// (it grows after first paint as the logo and fonts load). Close it once the badge leaves the screen.
-let rafQueued = false;
+// Keep the panel glued to its badge. While the panel is open, check the badge's position every frame
+// and re-place on any movement (scroll, X layout shifts, panel growing after first paint).
+// Close it once the badge leaves the screen.
+let tracking = false;
+let last = "";
 function follow() {
-  if (rafQueued) return;
-  rafQueued = true;
-  requestAnimationFrame(() => {
-    rafQueued = false;
-    if (!activeBadge || host.style.display === "none") return;
+  if (tracking) return;
+  tracking = true;
+  last = "";
+  const tick = () => {
+    if (!activeBadge || host.style.display === "none") {
+      tracking = false;
+      return;
+    }
     const r = activeBadge.getBoundingClientRect();
-    if (!activeBadge.isConnected || r.bottom < 0 || r.top > window.innerHeight) return hideNow();
-    placePanel(activeBadge);
-  });
+    if (!activeBadge.isConnected || r.bottom < 0 || r.top > window.innerHeight) {
+      tracking = false;
+      return hideNow();
+    }
+    const key = `${r.top}|${r.left}|${root.scrollHeight}|${window.innerHeight}`;
+    if (key !== last) {
+      last = key;
+      placePanel(activeBadge);
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
-window.addEventListener("scroll", follow, { passive: true, capture: true });
-window.addEventListener("resize", follow, { passive: true });
-new ResizeObserver(follow).observe(root);
 
 // ---- Badge ----
 const BADGE_CSS = `
@@ -304,7 +317,7 @@ function scan(rootNode: ParentNode) {
   rootNode.querySelectorAll<HTMLElement>("article").forEach(attach);
 }
 
-console.info("[Exit Check] active, API:", __API__);
+console.info("[Exit Check] active, build", __BUILD__, "API:", __API__);
 scan(document);
 new MutationObserver((muts) => {
   const touched = new Set<HTMLElement>();
