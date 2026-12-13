@@ -48,7 +48,7 @@ EXIT_CHECK_API=https://<your-worker>.workers.dev bun build.ts   # default API: h
 
 Load `extension/dist` as an unpacked extension in `chrome://extensions`.
 
-Buying: click a pill on an X post, pick 0.05 / 0.1 / 0.25 SOL, then **Buy**. On a red verdict the button reads **Buy anyway** and needs "I read who's selling" ticked.
+Buying: click a pill on an X post, pick 0.05 / 0.1 / 0.25 SOL or type a custom amount (starts at 0.001 SOL; 0.001–10 SOL), then **Buy**. On a red verdict the button reads **Buy anyway** and needs "I read who's selling" ticked.
 
 Wallets only inject into web pages, not extension pages, so wallet steps happen on the Tell wallet page the worker serves at `/wallet`:
 

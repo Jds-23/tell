@@ -1,7 +1,7 @@
 // Side panel buy box controller. State lives here, keyed by selection key, so the box survives the
 // panel re-rendering root.innerHTML on every storage change. The markup comes from renderBuyBox.
 import { renderBuyBox, type BuyBoxState } from "../../shared/panel.ts";
-import { QUOTE_MAX_AGE_MS, type BuyError, type BuyExecuteRes, type BuyQuote } from "../../shared/types.ts";
+import { BUY_CUSTOM_DEFAULT, QUOTE_MAX_AGE_MS, parseSol, type BuyError, type BuyExecuteRes, type BuyQuote } from "../../shared/types.ts";
 import type { BuyMsg, Selection, WalletMsg, WalletReply } from "./messages.ts";
 
 /** Placeholder the panel puts under the verdict; hydrated with the buy box. */
@@ -20,6 +20,10 @@ const states = new Map<string, Entry>();
 let current: string | null = null; // selection key shown now (null: no buy box)
 let wallet: string | null = null;
 let lastSol: number | null = null; // last picked amount, used to auto-quote the next post
+let lastCustom = BUY_CUSTOM_DEFAULT; // custom field text, carried to the next post
+let lastCustomOn = false;
+let customTimer: ReturnType<typeof setTimeout> | undefined;
+const CUSTOM_DEBOUNCE_MS = 450;
 let root: HTMLElement;
 
 // ---- messaging ----
@@ -68,12 +72,16 @@ function paint() {
   // Keep keyboard focus on the same control across the repaint.
   const a = document.activeElement as HTMLElement | null;
   const focusSel = a && slot.contains(a) ? focusKey(a) : null;
+  const caret = a instanceof HTMLInputElement && a.type === "text" ? [a.selectionStart, a.selectionEnd] : null;
   slot.innerHTML = renderBuyBox({ ...s, pubkey: wallet });
-  if (focusSel) slot.querySelector<HTMLElement>(focusSel)?.focus();
+  const el = focusSel ? slot.querySelector<HTMLElement>(focusSel) : null;
+  el?.focus();
+  if (caret && el instanceof HTMLInputElement) el.setSelectionRange(caret[0], caret[1]);
 }
 
 function focusKey(el: HTMLElement): string | null {
   if (el.dataset.buySol) return `[data-buy-sol="${el.dataset.buySol}"]`;
+  if (el.hasAttribute("data-buy-custom")) return "[data-buy-custom]";
   for (const k of ["data-buy-connect", "data-buy-switch", "data-buy-go", "data-buy-ack"]) if (el.hasAttribute(k)) return `[${k}]`;
   return null;
 }
@@ -93,6 +101,33 @@ async function quote(key: string, sol: number, taker: string | null): Promise<Bu
   if (s.seq !== seq) return null; // superseded by a newer pick
   update(key, { quote: q, quoteTaker: taker });
   return q;
+}
+
+/** Preset chip: turns the custom amount off. */
+function pickPreset(key: string, sol: number) {
+  clearTimeout(customTimer);
+  lastCustomOn = false;
+  update(key, { customOn: false });
+  pick(key, sol);
+}
+
+/** Custom field typed or focused: quote it once it's a valid amount (after a pause while typing). */
+function pickCustom(key: string, text: string, wait: number) {
+  clearTimeout(customTimer);
+  const s = states.get(key)!;
+  lastCustom = text;
+  lastCustomOn = true;
+  const sol = parseSol(text);
+  // Silent state change: don't repaint on every keystroke, the input already shows the text.
+  s.customText = text;
+  s.customOn = true;
+  if (sol == null) {
+    s.seq++; // drop any quote in flight
+    return update(key, { sol: null, quote: null, quoteTaker: null, phase: "idle", error: null });
+  }
+  if (sol === s.sol && s.quote) return paint();
+  customTimer = setTimeout(() => pick(key, sol), wait);
+  paint();
 }
 
 async function pick(key: string, sol: number) {
@@ -194,10 +229,19 @@ export function initBuy(el: HTMLElement) {
     );
     const key = current;
     if (!t || !key || !root.contains(t) || (t as HTMLButtonElement).disabled) return;
-    if (t.dataset.buySol) pick(key, Number(t.dataset.buySol));
+    if (t.dataset.buySol) pickPreset(key, Number(t.dataset.buySol));
     else if (t.hasAttribute("data-buy-connect")) onConnect(key);
     else if (t.hasAttribute("data-buy-go")) onBuy(key);
     else if (t.hasAttribute("data-buy-switch")) onConnect(key); // the wallet tab lists every wallet
+  });
+  root.addEventListener("input", (ev) => {
+    const t = ev.target as HTMLInputElement;
+    if (current && t.matches("[data-buy-custom]")) pickCustom(current, t.value, CUSTOM_DEBOUNCE_MS);
+  });
+  root.addEventListener("focusin", (ev) => {
+    const t = ev.target as HTMLInputElement;
+    const s = current ? states.get(current) : undefined;
+    if (current && s && !s.customOn && t.matches("[data-buy-custom]")) pickCustom(current, t.value, 0);
   });
   root.addEventListener("change", (ev) => {
     const t = ev.target as HTMLInputElement;
@@ -227,6 +271,8 @@ export function syncBuy(sel: Selection | undefined) {
       quote: null,
       quoteTaker: null,
       pubkey: null,
+      customText: lastCustom,
+      customOn: lastCustomOn,
       ack: false,
       signature: null,
       error: null,

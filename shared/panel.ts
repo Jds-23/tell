@@ -1,6 +1,6 @@
 // Panel markup shared by the extension and the web demo. Plain strings, no framework.
 import { BRAND, BRAND_VARS, LEVEL_COLORS, MARK_SVG } from "./brand.ts";
-import { BUY_PRESETS_SOL } from "./types.ts";
+import { BUY_MAX_SOL, BUY_MIN_SOL, BUY_PRESETS_SOL, parseSol } from "./types.ts";
 import type { AmbiguousResult, BuyQuote, CheckResult, Level, Resolution, Seller } from "./types.ts";
 
 const esc = (s: string) =>
@@ -155,6 +155,8 @@ export interface BuyBoxState {
   phase: BuyPhase;
   quote: BuyQuote | null;
   pubkey: string | null; // connected wallet
+  customText: string; // what's typed in the custom amount field
+  customOn: boolean; // the custom amount is the one picked
   ack: boolean; // "I read who's selling" (red verdicts only)
   signature: string | null;
   error: string | null;
@@ -192,14 +194,19 @@ export function renderBuyBox(s: BuyBoxState): string {
     : `<button type="button" class="connect" data-buy-connect${locked ? " disabled" : ""}>Connect wallet</button>`;
   const chips = BUY_PRESETS_SOL.map(
     (v) =>
-      `<button type="button" class="amt" data-buy-sol="${v}" aria-pressed="${s.sol === v}"${locked ? " disabled" : ""}>${v} SOL</button>`,
+      `<button type="button" class="amt" data-buy-sol="${v}" aria-pressed="${!s.customOn && s.sol === v}"${locked ? " disabled" : ""}>${v} SOL</button>`,
   ).join("");
+  const customBad = s.customOn && parseSol(s.customText) == null;
+  const custom = `<label class="custom${s.customOn ? " on" : ""}${customBad ? " bad" : ""}"><span>Custom</span>
+    <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-buy-custom value="${esc(s.customText)}"
+      aria-label="Custom amount in SOL" aria-invalid="${customBad}"${locked ? " disabled" : ""}><span>SOL</span></label>`;
 
   let line = "";
   if (s.quote && s.sol != null && s.phase !== "error") {
     const note = marketNote(s.quote.overMarketPct);
     line = `You get <b class="num">~${compact(s.quote.outUi)}</b> ${esc(s.quote.symbol || s.symbol)}${note ? ` · ${note}` : ""}`;
-  } else if (s.sol == null) line = "Pick an amount to see what you get.";
+  } else if (customBad) line = `Enter an amount from ${BUY_MIN_SOL} to ${BUY_MAX_SOL} SOL.`;
+  else if (s.sol == null) line = "Pick an amount to see what you get.";
 
   // Quote built for a wallet that can't do this trade (e.g. not enough SOL): say why, no Buy.
   const txError = s.quote && !s.quote.transaction && s.quote.txError && s.phase === "idle" ? s.quote.txError : null;
@@ -210,12 +217,13 @@ export function renderBuyBox(s: BuyBoxState): string {
   else if (s.phase === "error" && s.error) status = `<p class="buy-status err" role="alert">${esc(s.error)}</p>`;
   else if (busy) status = `<p class="buy-status"><i class="pulse" aria-hidden="true"></i>${busy}</p>`;
 
-  const canBuy = s.sol != null && !busy && !txError && (!red || s.ack);
+  const canBuy = s.sol != null && !customBad && !busy && !txError && (!red || s.ack);
   const label =
     s.phase === "error" ? (red ? "Try again anyway" : "Try again") : s.phase === "done" ? "Buy again" : red ? "Buy anyway" : "Buy";
   return `<section class="buy" data-buy>
   <div class="buy-head"><h4>Buy $${esc(s.symbol)}</h4>${wallet}</div>
   <div class="amts" role="group" aria-label="Amount to spend">${chips}</div>
+  ${custom}
   <p class="quote" aria-live="polite">${line}</p>
   ${red ? `<label class="ack"><input type="checkbox" data-buy-ack${s.ack ? " checked" : ""}${locked ? " disabled" : ""}><span>I read who's selling</span></label>` : ""}
   <button type="button" class="go" data-buy-go${canBuy ? "" : " disabled"}>${label}</button>
@@ -337,6 +345,17 @@ ${LEVEL_CSS}
 .ec .amt:hover:not(:disabled){border-radius:12px}
 .ec .amt[aria-pressed="true"]{background:var(--ink);color:var(--on-ink);border-radius:20px}
 .ec .amt:disabled{opacity:.6}
+.ec .custom{display:flex;align-items:center;gap:8px;height:40px;margin-top:-8px;padding:0 6px 0 16px;border-radius:20px;background:var(--page);color:var(--ink);
+  font-size:14px;line-height:20px;font-weight:600;cursor:text;transition:background var(--ease),color var(--ease)}
+.ec .custom > span:first-child{flex:1}
+.ec .custom input{width:96px;height:28px;margin:0;padding:0 10px;border:0;border-radius:14px;background:var(--row);color:inherit;
+  font:600 14px/20px var(--font);font-variant-numeric:tabular-nums;text-align:right;outline:none}
+.ec .custom input:focus-visible{box-shadow:0 0 0 2px var(--ink)}
+.ec .custom.on{background:var(--ink);color:var(--on-ink)}
+.ec .custom.on input{background:rgba(255,255,255,.16)}
+.ec .custom.on input:focus-visible{box-shadow:0 0 0 2px var(--on-ink)}
+.ec .custom.bad input{box-shadow:0 0 0 2px var(--down)}
+.ec .custom > span:last-child{padding-right:8px}
 .ec .quote{min-height:20px;padding:0 4px;font-size:14px;line-height:20px}
 .ec .quote:empty{display:none}
 .ec .quote b.num{font-size:16px}

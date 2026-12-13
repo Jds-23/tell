@@ -1,4 +1,6 @@
 import {
+  BUY_MAX_SOL,
+  BUY_MIN_SOL,
   SOL_MINT,
   type BuyError,
   type BuyErrorCode,
@@ -11,7 +13,6 @@ import {
 export const JUP_BASE = "https://api.jup.ag/swap/v2";
 const CG_BASE = "https://pro-api.coingecko.com/api/v3";
 const SOLANA_ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const MAX_SOL = 10;
 const LAMPORTS = 1e9;
 
 export interface BuyKeys {
@@ -53,8 +54,8 @@ export function parseQuoteParams(sp: URLSearchParams): QuoteParams {
   if (ca === SOL_MINT) throw new BuyFailure("ca cannot be SOL itself", "bad_request", 400);
   const solRaw = sp.get("sol");
   const sol = solRaw == null || solRaw === "" ? NaN : Number(solRaw);
-  if (!Number.isFinite(sol) || sol <= 0 || sol > MAX_SOL) {
-    throw new BuyFailure(`sol must be a number above 0 and at most ${MAX_SOL}`, "bad_request", 400);
+  if (!Number.isFinite(sol) || sol < BUY_MIN_SOL || sol > BUY_MAX_SOL) {
+    throw new BuyFailure(`sol must be from ${BUY_MIN_SOL} to ${BUY_MAX_SOL}`, "bad_request", 400);
   }
   const lamports = Math.round(sol * LAMPORTS);
   if (lamports < 1) throw new BuyFailure("sol is too small", "bad_request", 400);

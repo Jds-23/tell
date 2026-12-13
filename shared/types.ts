@@ -67,6 +67,19 @@ export interface CheckError {
 /** SOL amounts offered in the buy box. */
 export const BUY_PRESETS_SOL = [0.05, 0.1, 0.25] as const;
 
+/** The custom amount field: starts at the minimum, accepts BUY_MIN_SOL..BUY_MAX_SOL. */
+export const BUY_MIN_SOL = 0.001;
+export const BUY_MAX_SOL = 10;
+export const BUY_CUSTOM_DEFAULT = "0.001";
+
+/** Parses a typed SOL amount; null when it isn't a number in range. */
+export function parseSol(text: string): number | null {
+  const t = text.trim().replace(",", ".");
+  if (!/^\d*\.?\d+$|^\d+\.$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= BUY_MIN_SOL && n <= BUY_MAX_SOL ? n : null;
+}
+
 /** A quote is stale after this long; the panel re-fetches before buying. */
 export const QUOTE_MAX_AGE_MS = 20_000;
 
