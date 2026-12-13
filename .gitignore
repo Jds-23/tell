@@ -9,3 +9,4 @@ spike/out/
 *.pem
 *.crx
 *.zip
+.claude/worktrees
