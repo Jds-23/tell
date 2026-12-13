@@ -12,7 +12,7 @@ const SOLANA_ADDR = /(?<![1-9A-HJ-NP-Za-km-z])[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9
 
 const targetKey = (t: Target) => `${t.kind}:${t.value}`;
 
-import type { Selection, State, Target } from "./messages.ts";
+import { WALLET_CHANNEL, type Selection, type State, type Target, type WalletEnvelope, type WalletMsg, type WalletReply } from "./messages.ts";
 const results = new Map<string, State>(); // key: target|since
 const waiters = new Map<string, Array<(s: State) => void>>();
 
@@ -258,3 +258,34 @@ new MutationObserver((muts) => {
   }
   touched.forEach(attach);
 }).observe(document.body, { childList: true, subtree: true });
+
+// ---- Wallet relay ----
+// The side panel can't see Phantom, so background forwards wallet:* here; we pass it to the main-world
+// wallet.ts over window.postMessage and wait for the reply with the same nonce.
+const WALLET_TIMEOUT_MS = { "wallet:connect": 60_000, "wallet:sign": 120_000 } as const;
+
+function walletRequest(msg: WalletMsg): Promise<WalletReply> {
+  const id = crypto.randomUUID();
+  return new Promise((resolve) => {
+    const done = (reply: WalletReply) => {
+      clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+      resolve(reply);
+    };
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== window || e.origin !== location.origin) return;
+      const env = e.data as WalletEnvelope | null;
+      if (env?.channel === WALLET_CHANNEL && env.dir === "res" && env.id === id && env.reply) done(env.reply);
+    };
+    const timer = setTimeout(() => done({ ok: false, error: "Wallet did not respond in time" }), WALLET_TIMEOUT_MS[msg.type]);
+    window.addEventListener("message", onMessage);
+    const req: WalletEnvelope = { channel: WALLET_CHANNEL, dir: "req", id, msg };
+    window.postMessage(req, location.origin);
+  });
+}
+
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg?.type !== "wallet:connect" && msg?.type !== "wallet:sign") return;
+  walletRequest(msg as WalletMsg).then(sendResponse);
+  return true; // async response
+});
