@@ -1,0 +1,195 @@
+import type { CheckResult } from "../../shared/types.ts";
+import { analyze, topSellerWallets, type RawTrade, type TraderStats } from "./analyze.ts";
+
+const BASE = "https://pro-api.coingecko.com/api/v3";
+const NET = "solana";
+const SLICES = 4; // split the window so the sample covers all of it
+const PAGES_PER_SLICE = 2;
+const PER_PAGE = 300;
+const MIN_TRADE_USD = 1; // drop dust
+const MAX_WINDOW = 30 * 24 * 3600; // range endpoint limit
+
+export class CheckFailure extends Error {
+  constructor(
+    message: string,
+    public code: "bad_request" | "too_old" | "not_found" | "upstream",
+    public status: number,
+  ) {
+    super(message);
+  }
+}
+
+type Cg = (path: string, params?: Record<string, string | number>) => Promise<any>;
+
+export function makeCg(key: string): Cg {
+  return async (path, params = {}) => {
+    const url = new URL(BASE + path);
+    for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
+    const res = await fetch(url, { headers: { "x-cg-pro-api-key": key, accept: "application/json" } });
+    if (res.status === 404) throw new CheckFailure("Token not found on CoinGecko", "not_found", 404);
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new CheckFailure(`CoinGecko ${res.status} on ${path}: ${body.slice(0, 200)}`, "upstream", 502);
+    }
+    return res.json();
+  };
+}
+
+const num = (s: unknown): number | null => {
+  if (s == null || s === "") return null;
+  const v = Number(s);
+  return Number.isFinite(v) ? v : null;
+};
+
+/** CoinGecko returns "yes"/"no" (or booleans) for authority flags. */
+const flag = (v: unknown): boolean | null => {
+  if (typeof v === "boolean") return v;
+  if (typeof v === "string") {
+    const s = v.toLowerCase();
+    if (s === "yes" || s === "true") return true;
+    if (s === "no" || s === "false") return false;
+  }
+  return null;
+};
+
+async function fetchSlice(cg: Cg, ca: string, from: number, to: number) {
+  const trades: RawTrade[] = [];
+  let cursor: string | null = null;
+  for (let p = 0; p < PAGES_PER_SLICE; p++) {
+    const r: any = await cg(`/onchain/networks/${NET}/tokens/${ca}/trades/range`, {
+      from,
+      to,
+      per_page: PER_PAGE,
+      trade_volume_in_usd_greater_than: MIN_TRADE_USD,
+      ...(cursor ? { cursor } : {}),
+    });
+    for (const t of r?.data ?? []) trades.push(t.attributes);
+    cursor = r?.meta?.next_cursor ?? null;
+    if (!cursor) return { trades, complete: true };
+  }
+  return { trades, complete: false };
+}
+
+async function fetchTrades(cg: Cg, ca: string, since: number, to: number) {
+  const step = Math.ceil((to - since) / SLICES);
+  const bounds = Array.from({ length: SLICES }, (_, k) => {
+    const a = since + k * step;
+    return [a, Math.min(to, a + step - 1)] as const;
+  }).filter(([a, b]) => b > a);
+  const parts = await Promise.all(bounds.map(([a, b]) => fetchSlice(cg, ca, a, b)));
+  return {
+    trades: parts.flatMap((p) => p.trades),
+    complete: parts.every((p) => p.complete),
+  };
+}
+
+async function fetchTopTraders(cg: Cg, ca: string): Promise<Map<string, TraderStats>> {
+  const m = new Map<string, TraderStats>();
+  try {
+    const r = await cg(`/onchain/networks/${NET}/tokens/${ca}/top_traders`);
+    for (const t of r?.data?.attributes?.traders ?? []) {
+      m.set(t.address, {
+        avgBuyUsd: num(t.average_buy_price_usd) || null,
+        avgSellUsd: num(t.average_sell_price_usd) || null,
+        realizedUsd: num(t.realized_pnl_usd),
+      });
+    }
+  } catch {
+    // optional enrichment
+  }
+  return m;
+}
+
+/** Wallet PnL fallback for sellers missing from top traders (works for older tokens). */
+async function fillFromWalletPnl(cg: Cg, ca: string, wallets: string[], into: Map<string, TraderStats>) {
+  await Promise.all(
+    wallets.map(async (w) => {
+      try {
+        const r = await cg(`/onchain/wallets/${w}/pnl`, { networks: NET, sort: "total_sell_usd_desc", per_page: 300 });
+        const s = (r?.data?.attributes?.token_stats ?? []).find((x: any) => x.address === ca);
+        if (s) {
+          into.set(w, {
+            avgBuyUsd: num(s.average_buy_price_usd) || null,
+            avgSellUsd: num(s.average_sell_price_usd) || null,
+            realizedUsd: num(s.realized_pnl_usd),
+          });
+        }
+      } catch {
+        // optional enrichment
+      }
+    }),
+  );
+}
+
+async function candleClose(cg: Cg, pool: string, since: number): Promise<number | null> {
+  try {
+    const r = await cg(`/onchain/networks/${NET}/pools/${pool}/ohlcv/minute`, {
+      aggregate: 1,
+      before_timestamp: since + 60,
+      limit: 1,
+      currency: "usd",
+      token: "base",
+    });
+    const c = r?.data?.attributes?.ohlcv_list?.[0];
+    // Only trust a candle from the post's own minute (or the one before).
+    if (c && since - c[0] <= 120) return num(c[4]);
+  } catch {
+    // fall back to first trade price
+  }
+  return null;
+}
+
+export async function fetchCheck(cg: Cg, ca: string, since: number): Promise<CheckResult> {
+  const asOf = Math.floor(Date.now() / 1000) - 30; // range `to` may not be in the future
+  if (since > asOf - 60) since = asOf - 60;
+  if (asOf - since > MAX_WINDOW) {
+    throw new CheckFailure("Post is older than 30 days; Exit Check only looks at the last 30 days.", "too_old", 422);
+  }
+
+  const [tok, info, tradeSet, traders] = await Promise.all([
+    cg(`/onchain/networks/${NET}/tokens/${ca}`, { include: "top_pools" }),
+    cg(`/onchain/networks/${NET}/tokens/${ca}/info`).catch(() => null),
+    fetchTrades(cg, ca, since, asOf),
+    fetchTopTraders(cg, ca),
+  ]);
+
+  const ta = tok?.data?.attributes ?? {};
+  const pools: any[] = (tok?.included ?? []).filter((x: any) => x.type === "pool");
+  pools.sort((a, b) => (num(b.attributes?.reserve_in_usd) ?? 0) - (num(a.attributes?.reserve_in_usd) ?? 0));
+  const top = pools[0];
+  const topPool = top
+    ? { address: top.attributes.address as string, liquidityUsd: num(top.attributes.reserve_in_usd) ?? 0 }
+    : null;
+
+  // Second round: price at post + PnL for top sellers not covered by top traders.
+  const missing = topSellerWallets(tradeSet.trades, ca, 5).filter((w) => !traders.has(w));
+
+  const [atPost] = await Promise.all([
+    topPool ? candleClose(cg, topPool.address, since) : Promise.resolve(null),
+    fillFromWalletPnl(cg, ca, missing, traders),
+  ]);
+
+  const ia = info?.data?.attributes ?? {};
+  return analyze({
+    ca,
+    since,
+    asOf,
+    token: {
+      symbol: ta.symbol ?? "?",
+      name: ta.name ?? "",
+      image: ta.image_url && ta.image_url !== "missing.png" ? ta.image_url : null,
+      priceUsd: num(ta.price_usd) ?? 0,
+    },
+    info: {
+      mintAuthority: flag(ia.mint_authority),
+      freezeAuthority: flag(ia.freeze_authority),
+      honeypot: flag(ia.is_honeypot),
+      devHoldingPct: num(ia.developer_holding_percentage),
+    },
+    topPool,
+    candleAtPost: atPost,
+    trades: tradeSet.trades,
+    complete: tradeSet.complete,
+    traders,
+  });
+}
