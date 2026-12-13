@@ -86,7 +86,8 @@ function fromBase64(b64: string): Uint8Array {
 function errorText(err: any): string {
   const msg = String(err?.message ?? err ?? "");
   if (err?.code === 4001 || /reject|denied|declin|cancel/i.test(msg)) return "You rejected the request in your wallet";
-  return msg || "Wallet error";
+  const code = err?.code ?? err?.error?.code;
+  return `${msg || "Wallet error"}${code != null ? ` (code ${code})` : ""}`;
 }
 
 async function handle(msg: WalletMsg): Promise<WalletReply> {
@@ -105,7 +106,17 @@ async function handle(msg: WalletMsg): Promise<WalletReply> {
       return { ok: true, pubkey: acc.address, signedTx: toBase64(out.signedTransaction) };
     }
     return { ok: false, error: "Unknown wallet request" };
-  } catch (err) {
+  } catch (err: any) {
+    // Wallets often reject with a bare "Unexpected error"; keep everything they gave us for debugging.
+    console.error(`[Tell] ${msg.type} failed`, {
+      wallet: w.name,
+      code: err?.code,
+      message: err?.message,
+      data: err?.data,
+      cause: err?.cause,
+      error: err,
+      txBytes: msg.type === "wallet:sign" ? fromBase64(msg.tx).length : undefined,
+    });
     return { ok: false, error: errorText(err) };
   }
 }
