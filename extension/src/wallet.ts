@@ -25,7 +25,10 @@ interface StdWallet {
 const wallets = new Set<StdWallet>();
 const api = {
   register(...ws: StdWallet[]) {
-    for (const w of ws) wallets.add(w);
+    for (const w of ws) {
+      wallets.add(w);
+      watch(w);
+    }
     return () => {
       for (const w of ws) wallets.delete(w);
     };
@@ -51,22 +54,46 @@ try {
 const canSign = (w: StdWallet) =>
   !!w.features["standard:connect"] && !!w.features["solana:signTransaction"] && w.chains.includes(CHAIN);
 
-/** Phantom if present, else the first wallet that can sign Solana mainnet transactions. */
+// The wallet the user picked (Switch wallet). Kept for the tab's life so later requests use it too.
+const PICK_KEY = "tell-wallet-name";
+let chosen: string | null = sessionStorage.getItem(PICK_KEY);
+
+/** The chosen wallet, else Phantom, else the first wallet that can sign Solana mainnet transactions. */
 function pickWallet(): StdWallet | null {
-  const all = [...wallets];
-  return all.find((w) => w.name === "Phantom" && canSign(w)) ?? all.find(canSign) ?? null;
+  const all = [...wallets].filter(canSign);
+  return all.find((w) => w.name === chosen) ?? all.find((w) => w.name === "Phantom") ?? all[0] ?? null;
 }
 
-let account: StdAccount | null = null;
+/** The wallet's active Solana account right now. Wallets swap account objects when the user switches
+ *  accounts, so never cache one: a stale account makes the wallet refuse to sign. */
+const activeAccount = (w: StdWallet) => w.accounts.find((a) => a.chains.includes(CHAIN)) ?? w.accounts[0] ?? null;
 
 async function connect(w: StdWallet): Promise<StdAccount> {
-  const existing = account && w.accounts.find((a) => a.address === account!.address);
-  if (existing) return existing;
+  const live = activeAccount(w);
+  if (live) return live;
   const { accounts } = (await w.features["standard:connect"].connect()) as { accounts: readonly StdAccount[] };
-  const acc = (accounts.length ? accounts : w.accounts).find((a) => a.chains.includes(CHAIN)) ?? accounts[0] ?? w.accounts[0];
+  const acc = activeAccount(w) ?? accounts.find((a) => a.chains.includes(CHAIN)) ?? accounts[0];
   if (!acc) throw new Error("Wallet returned no account");
-  account = acc;
   return acc;
+}
+
+/** Tell the extension when the active wallet's account changes, so the panel quotes for the right one. */
+const watched = new WeakSet<StdWallet>();
+function watch(w: StdWallet) {
+  const on = w.features["standard:events"]?.on;
+  if (typeof on !== "function" || watched.has(w)) return;
+  watched.add(w);
+  on.call(w.features["standard:events"], "change", (props: { accounts?: unknown }) => {
+    if (!props?.accounts || pickWallet() !== w) return;
+    const acc = activeAccount(w);
+    const evt: WalletEnvelope = {
+      channel: WALLET_CHANNEL,
+      dir: "evt",
+      id: "",
+      reply: { ok: true, pubkey: acc?.address, name: w.name },
+    };
+    window.postMessage(evt, location.origin);
+  });
 }
 
 function toBase64(bytes: Uint8Array): string {
@@ -91,19 +118,32 @@ function errorText(err: any): string {
 }
 
 async function handle(msg: WalletMsg): Promise<WalletReply> {
+  if (msg.type === "wallet:list") return { ok: true, wallets: [...wallets].filter(canSign).map((w) => w.name) };
+  if (msg.type === "wallet:connect" && msg.name) {
+    chosen = msg.name;
+    sessionStorage.setItem(PICK_KEY, msg.name);
+  }
   const w = pickWallet();
   if (!w) return { ok: false, error: "Install Phantom to buy" };
   try {
+    if (msg.type === "wallet:disconnect") {
+      await w.features["standard:disconnect"]?.disconnect();
+      return { ok: true };
+    }
     const acc = await connect(w);
-    if (msg.type === "wallet:connect") return { ok: true, pubkey: acc.address };
+    if (msg.type === "wallet:connect") return { ok: true, pubkey: acc.address, name: w.name };
     if (msg.type === "wallet:sign") {
+      // The transaction names its fee payer; the wallet can only sign for its active account.
+      if (msg.taker && msg.taker !== acc.address) {
+        return { ok: false, code: "account_changed", pubkey: acc.address, error: "Your wallet is on a different account now" };
+      }
       const [out] = (await w.features["solana:signTransaction"].signTransaction({
         account: acc,
         transaction: fromBase64(msg.tx),
         chain: CHAIN,
       })) as { signedTransaction: Uint8Array }[];
       if (!out?.signedTransaction) return { ok: false, error: "Wallet returned no signed transaction" };
-      return { ok: true, pubkey: acc.address, signedTx: toBase64(out.signedTransaction) };
+      return { ok: true, pubkey: acc.address, name: w.name, signedTx: toBase64(out.signedTransaction) };
     }
     return { ok: false, error: "Unknown wallet request" };
   } catch (err: any) {

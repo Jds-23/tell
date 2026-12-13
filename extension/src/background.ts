@@ -1,6 +1,6 @@
 // Service worker: fetches from the Tell API (no CoinGecko key in the extension)
 // and drives the side panel.
-import type { BuyMsg, WalletMsg, WalletReply } from "./messages.ts";
+import { WALLET_TYPES, type BuyMsg, type WalletChanged, type WalletMsg, type WalletReply } from "./messages.ts";
 declare const __API__: string;
 
 const X_URL = /^https:\/\/(x|twitter)\.com\//;
@@ -65,9 +65,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   // From the side panel only (no tab); content scripts handle wallet:* themselves.
-  if ((msg?.type === "wallet:connect" || msg?.type === "wallet:sign") && !sender.tab) {
+  if (WALLET_TYPES.has(msg?.type) && !sender.tab) {
     relayWallet(msg as WalletMsg).then(sendResponse);
     return true;
+  }
+
+  // The wallet switched account in an X tab: the panel follows it.
+  if (msg?.type === "wallet:changed" && sender.tab) {
+    const m = msg as WalletChanged;
+    if (m.pubkey) chrome.storage.session.set({ wallet: m.pubkey });
+    else chrome.storage.session.remove("wallet");
+    return;
   }
 
   if (msg?.type === "select") {
