@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { AmbiguousResult, CheckResponse } from "../../shared/types.ts";
 import { BuyFailure, execute, quote, sellQuote, type BuyKeys } from "./buy.ts";
+import { BalancesFailure, PUBLIC_RPC, balances } from "./balances.ts";
 import { PricesFailure, prices } from "./prices.ts";
 import { privacyPageHtml } from "./privacyPage.ts";
 import { walletPageHtml } from "./walletPage.ts";
@@ -44,6 +45,16 @@ export default {
         return json(await prices(url.searchParams, env.COINGECKO_API_KEY), 200, { "cache-control": "no-store" });
       } catch (e) {
         if (e instanceof PricesFailure) return json({ error: e.message, code: e.status === 400 ? "bad_request" : "upstream" }, e.status);
+        return json({ error: "Unexpected error", code: "upstream" }, 500);
+      }
+    }
+    if (url.pathname === "/balances") {
+      // SOLANA_RPC_URL (optional secret, e.g. a Helius URL) beats the rate-limited public RPC.
+      const rpc = (env as unknown as { SOLANA_RPC_URL?: string }).SOLANA_RPC_URL || PUBLIC_RPC;
+      try {
+        return json(await balances(url.searchParams, rpc), 200, { "cache-control": "no-store" });
+      } catch (e) {
+        if (e instanceof BalancesFailure) return json({ error: e.message, code: e.status === 400 ? "bad_request" : "upstream" }, e.status);
         return json({ error: "Unexpected error", code: "upstream" }, 500);
       }
     }
