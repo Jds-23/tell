@@ -1,4 +1,5 @@
 // Side panel: shows the post selected on x.com (stored by the background in storage.session).
+import { BRAND, MARK_SVG } from "../../shared/brand.ts";
 import { renderAmbiguous, renderError, renderLoading, renderPanel } from "../../shared/panel.ts";
 import type { Selection } from "./messages.ts";
 
@@ -6,12 +7,14 @@ const root = document.getElementById("root")!;
 const context = document.getElementById("context")!;
 
 const EMPTY = `<div class="empty">
-  <h2>Exit Check</h2>
-  <p>See who's selling to you before you tap buy.</p>
+  <span class="mark" aria-hidden="true">${MARK_SVG}</span>
+  <h1>${BRAND.name}</h1>
+  <p class="ask">${BRAND.tagline}</p>
+  <span class="over">How it works</span>
   <ol>
-    <li>Scroll X. Posts about a Solana token get a coloured pill.</li>
-    <li>Click a pill to see the check here.</li>
-    <li>With this panel open, hover any pill to switch to it.</li>
+    <li><span class="rk">1</span><span>Scroll X. Posts about a Solana token get a coloured pill.</span></li>
+    <li><span class="rk">2</span><span>Click a pill to see the check here.</span></li>
+    <li><span class="rk">3</span><span>With this panel open, hover any pill to switch to it.</span></li>
   </ol>
 </div>`;
 
