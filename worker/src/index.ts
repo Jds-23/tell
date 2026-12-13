@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { AmbiguousResult, CheckResponse } from "../../shared/types.ts";
 import { BuyFailure, execute, quote, sellQuote, type BuyKeys } from "./buy.ts";
+import { PricesFailure, prices } from "./prices.ts";
 import { privacyPageHtml } from "./privacyPage.ts";
 import { walletPageHtml } from "./walletPage.ts";
 import { CheckFailure, fetchCheck, makeCg, resolveTicker } from "./fetchCheck.ts";
@@ -38,6 +39,14 @@ export default {
       });
     }
     if (url.pathname === "/buy/quote" || url.pathname === "/buy/execute" || url.pathname === "/sell/quote") return buy(req, url);
+    if (url.pathname === "/prices") {
+      try {
+        return json(await prices(url.searchParams, env.COINGECKO_API_KEY), 200, { "cache-control": "no-store" });
+      } catch (e) {
+        if (e instanceof PricesFailure) return json({ error: e.message, code: e.status === 400 ? "bad_request" : "upstream" }, e.status);
+        return json({ error: "Unexpected error", code: "upstream" }, 500);
+      }
+    }
     if (url.pathname !== "/check") return json({ error: "Not found", code: "not_found" }, 404);
 
     const ca = url.searchParams.get("ca") ?? "";
