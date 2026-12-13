@@ -32,4 +32,9 @@ article{border:1px solid #2f3336;padding:12px 16px;margin:0 0 12px}a{color:#1d9b
   <a href="/0x_abu/status/2131344996871647273">Dec 11</a>
 </article>
 <script src="../dist/content.js"></script>
+<script>
+  // Simulate X re-rendering the tweet text (wipes injected nodes), like React does on x.com.
+  const rerender = () => { const d = document.querySelector('article:last-of-type div[lang]'); d.innerHTML = d.innerHTML.replace(/<span class="ec-badge"[\s\S]*?<\/span><\/span>/, ''); d.innerHTML = d.innerHTML; };
+  setTimeout(rerender, 1500); setTimeout(rerender, 4000);
+</script>
 </body></html>
