@@ -5,7 +5,7 @@ import type { Level } from "./types.ts";
 
 export const BRAND = {
   name: "Tell",
-  tagline: "See who's selling to you before you tap buy.",
+  tagline: "Spot the tell before you buy.",
 } as const;
 
 export const TOKENS = {

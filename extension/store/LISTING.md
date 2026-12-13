@@ -16,13 +16,15 @@ Never upload `dist.pem` or `dist.crx`. The store signs the extension with its ow
 
 **Title** (taken from the manifest): Tell
 
-**Summary** (taken from the manifest, 109 chars):
-See who's selling to you before you tap buy. Click a token pill on X to check it with CoinGecko onchain data.
+**Summary** (taken from the manifest, 108 chars):
+Every shill has a tell. Click a token pill on X to see who's selling it to you, with CoinGecko onchain data.
 
 **Description:**
 
 ```
-Tell puts a coloured pill next to Solana tokens mentioned in posts on X, so you can see who's selling to you before you buy.
+Every shill post is a bluff. Tell shows you the tell: who bought early and is selling to you now.
+
+Tell puts a coloured pill next to Solana tokens mentioned in posts on X. Spot the tell before you buy.
 
 Click a pill and the side panel shows, for that post:
 • How many people who bought since the post are now losing money
