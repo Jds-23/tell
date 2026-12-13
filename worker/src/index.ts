@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { AmbiguousResult, CheckResponse } from "../../shared/types.ts";
-import { BuyFailure, execute, quote, type BuyKeys } from "./buy.ts";
+import { BuyFailure, execute, quote, sellQuote, type BuyKeys } from "./buy.ts";
+import { HoldingsFailure, holdings } from "./holdings.ts";
 import { privacyPageHtml } from "./privacyPage.ts";
 import { walletPageHtml } from "./walletPage.ts";
 import { CheckFailure, fetchCheck, makeCg, resolveTicker } from "./fetchCheck.ts";
@@ -37,7 +38,16 @@ export default {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" },
       });
     }
-    if (url.pathname === "/buy/quote" || url.pathname === "/buy/execute") return buy(req, url);
+    if (url.pathname === "/buy/quote" || url.pathname === "/buy/execute" || url.pathname === "/sell/quote") return buy(req, url);
+    if (url.pathname === "/holdings") {
+      try {
+        return json(await holdings(url.searchParams, makeCg(env.COINGECKO_API_KEY)), 200, { "cache-control": "no-store" });
+      } catch (e) {
+        if (e instanceof HoldingsFailure) return json({ error: e.message, code: e.status === 400 ? "bad_request" : "upstream" }, e.status);
+        console.error("holdings error", e instanceof Error ? e.message : "unknown");
+        return json({ error: "Unexpected error", code: "upstream" }, 500);
+      }
+    }
     if (url.pathname !== "/check") return json({ error: "Not found", code: "not_found" }, 404);
 
     const ca = url.searchParams.get("ca") ?? "";
@@ -102,6 +112,10 @@ async function buy(req: Request, url: URL): Promise<Response> {
     if (url.pathname === "/buy/quote") {
       if (req.method !== "GET") return json({ error: "Use GET", code: "bad_request" }, 405, noStore);
       return json(await quote(url.searchParams, keys), 200, noStore);
+    }
+    if (url.pathname === "/sell/quote") {
+      if (req.method !== "GET") return json({ error: "Use GET", code: "bad_request" }, 405, noStore);
+      return json(await sellQuote(url.searchParams, keys), 200, noStore);
     }
     if (req.method !== "POST") return json({ error: "Use POST", code: "bad_request" }, 405, noStore);
     const body = await req.json().catch(() => null);

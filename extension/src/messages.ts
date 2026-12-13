@@ -17,13 +17,17 @@ export interface Selection {
 
 // ---- Buy ----
 // Side panel -> background:   { type: "buy:quote", ca, sol, taker? }  -> { ok, body: BuyQuote | BuyError }
-//                             { type: "buy:execute", requestId, signedTransaction } -> { ok, body: BuyExecuteRes | BuyError }
+//                             { type: "sell:quote", ca, amount, taker? } -> { ok, body: SellQuote | BuyError }
+//                             { type: "buy:execute", requestId, signedTransaction } -> { ok, body: BuyExecuteRes | BuyError } (buys and sells)
+//                             { type: "holdings", owner } -> { ok, body: HoldingsRes | BuyError }
 //                             { type: "wallet:connect" } / { type: "wallet:sign", tx, taker } -> WalletReply,
 //                             answered once the Tell wallet page (API /wallet, tab or popup) finishes.
 // Wallet page -> background (onMessageExternal): PageMsg.
 export type BuyMsg =
   | { type: "buy:quote"; ca: string; sol: number; taker?: string }
-  | { type: "buy:execute"; requestId: string; signedTransaction: string };
+  | { type: "sell:quote"; ca: string; amount: string; taker?: string }
+  | { type: "buy:execute"; requestId: string; signedTransaction: string }
+  | { type: "holdings"; owner: string };
 
 export type WalletMsg = { type: "wallet:connect" } | { type: "wallet:sign"; tx: string; taker?: string }; // taker: account the tx pays from
 

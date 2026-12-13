@@ -1,5 +1,6 @@
 // Side panel buy box controller. State lives here, keyed by selection key, so the box survives the
 // panel re-rendering root.innerHTML on every storage change. The markup comes from renderBuyBox.
+import { boughtSomething } from "./bags.ts";
 import { renderBuyBox, type BuyBoxState } from "../../shared/panel.ts";
 import { BUY_CUSTOM_DEFAULT, QUOTE_MAX_AGE_MS, parseSol, type BuyError, type BuyExecuteRes, type BuyQuote } from "../../shared/types.ts";
 import type { BuyMsg, Selection, WalletMsg, WalletReply } from "./messages.ts";
@@ -198,6 +199,7 @@ async function onBuy(key: string) {
     update(key, { phase: "sending" });
     const res = await buyCall<BuyExecuteRes>({ type: "buy:execute", requestId: q.requestId, signedTransaction: signedTx });
     if (res.status !== "Success") throw new Error("The transaction failed on chain. Nothing was bought.");
+    boughtSomething();
     update(key, { phase: "done", signature: res.signature, quote: null, quoteTaker: null });
   } catch (e) {
     update(key, { phase: "error", error: (e as Error).message });

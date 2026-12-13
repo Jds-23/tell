@@ -7,6 +7,7 @@ import {
   type BuyExecuteReq,
   type BuyExecuteRes,
   type BuyQuote,
+  type SellQuote,
 } from "../../shared/types.ts";
 
 // Jupiter Swap API v2 (Ultra-style order + execute). Auth: x-api-key.
@@ -63,6 +64,24 @@ export function parseQuoteParams(sp: URLSearchParams): QuoteParams {
   const taker = takerRaw ? takerRaw : null;
   if (taker && !SOLANA_ADDR.test(taker)) throw new BuyFailure("taker must be a Solana wallet address", "bad_request", 400);
   return { ca, sol, lamports: String(lamports), taker };
+}
+
+export interface SellParams {
+  ca: string;
+  amount: string; // raw token units
+  taker: string | null;
+}
+
+export function parseSellParams(sp: URLSearchParams): SellParams {
+  const ca = sp.get("ca") ?? "";
+  if (!SOLANA_ADDR.test(ca)) throw new BuyFailure("ca must be a Solana token address", "bad_request", 400);
+  if (ca === SOL_MINT) throw new BuyFailure("ca cannot be SOL itself", "bad_request", 400);
+  const amount = sp.get("amount") ?? "";
+  if (!/^[1-9]\d{0,29}$/.test(amount)) throw new BuyFailure("amount must be a positive whole number of raw token units", "bad_request", 400);
+  const takerRaw = sp.get("taker");
+  const taker = takerRaw ? takerRaw : null;
+  if (taker && !SOLANA_ADDR.test(taker)) throw new BuyFailure("taker must be a Solana wallet address", "bad_request", 400);
+  return { ca, amount, taker };
 }
 
 export function parseExecuteBody(body: unknown): BuyExecuteReq {
@@ -216,6 +235,50 @@ export async function quote(sp: URLSearchParams, keys: BuyKeys, now = Date.now()
     outAmount,
     outUi,
     decimals: tok.decimals,
+    priceUsdJup: jupPrice,
+    priceUsdMarket: tok.priceUsd,
+    overMarketPct: overMarketPct(jupPrice, tok.priceUsd),
+    requestId,
+    transaction: tx,
+    ...(p.taker && !tx ? { txError: typeof order.errorMessage === "string" && order.errorMessage ? order.errorMessage : "Jupiter could not build a transaction for this wallet" } : {}),
+    quotedAt: now,
+  };
+}
+
+export async function sellQuote(sp: URLSearchParams, keys: BuyKeys, now = Date.now()): Promise<SellQuote> {
+  const p = parseSellParams(sp);
+  const q = new URLSearchParams({ inputMint: p.ca, outputMint: SOL_MINT, amount: p.amount });
+  if (p.taker) q.set("taker", p.taker);
+
+  const [order, tok] = await Promise.all([jup(keys.jupiterKey, `/order?${q.toString()}`), cgToken(keys.coingeckoKey, p.ca)]);
+
+  const outLamports = String(order?.outAmount ?? "");
+  const requestId = order?.requestId;
+  if (!/^\d+$/.test(outLamports) || outLamports === "0" || typeof requestId !== "string") {
+    const e = mapJupiterError(200, order);
+    throw new BuyFailure(e.body.code === "upstream" ? "Jupiter returned no usable quote" : e.body.error, e.body.code, e.status);
+  }
+  if (tok?.decimals == null) throw new BuyFailure("Could not read token decimals", "upstream", 502);
+
+  const outSol = toUi(outLamports, 9);
+  let outUsd = num(order.outUsdValue);
+  if (outUsd == null || outUsd <= 0) {
+    const sol = await cgToken(keys.coingeckoKey, SOL_MINT);
+    outUsd = sol?.priceUsd != null ? sol.priceUsd * outSol : null;
+  }
+  const inUi = toUi(p.amount, tok.decimals);
+  const jupPrice = priceUsdJup(outUsd, inUi);
+  const tx = typeof order.transaction === "string" && order.transaction ? order.transaction : null;
+
+  return {
+    ca: p.ca,
+    symbol: tok.symbol ?? "?",
+    inAmount: p.amount,
+    inUi,
+    decimals: tok.decimals,
+    outLamports,
+    outSol,
+    outUsd,
     priceUsdJup: jupPrice,
     priceUsdMarket: tok.priceUsd,
     overMarketPct: overMarketPct(jupPrice, tok.priceUsd),

@@ -11,20 +11,26 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
 <script>
   window.EC_API = new URLSearchParams(location.search).get('api');
   // Stub of chrome.runtime + storage.session: calls the worker directly and feeds the in-page side panel.
-  const store = {}, listeners = [];
-  const session = {
-    get: async (k) => ({ [k]: store[k] }),
-    set: async (o) => { const changes = {}; for (const k in o) { changes[k] = { newValue: o[k] }; store[k] = o[k]; } listeners.forEach(l => l(changes)); },
-    remove: async (k) => { delete store[k]; listeners.forEach(l => l({ [k]: { newValue: undefined } })); },
-    onChanged: { addListener: (l) => listeners.push(l) },
+  const anyListeners = [];
+  // area: "session" (in memory) or "local" (kept in localStorage, like bags across reloads).
+  const area = (name, keep) => {
+    const store = keep ? JSON.parse(localStorage.getItem('ec-' + name) || '{}') : {}, listeners = [];
+    const fire = (changes) => { if (keep) localStorage.setItem('ec-' + name, JSON.stringify(store)); listeners.forEach(l => l(changes)); anyListeners.forEach(l => l(changes, name)); };
+    return {
+      get: async (k) => ({ [k]: store[k] }),
+      set: async (o) => { const changes = {}; for (const k in o) { changes[k] = { newValue: o[k] }; store[k] = o[k]; } fire(changes); },
+      remove: async (k) => { delete store[k]; fire({ [k]: { newValue: undefined } }); },
+      onChanged: { addListener: (l) => listeners.push(l) },
+    };
   };
+  const session = area('session'), local = area('local', true);
   // Dev toggles: ?mockcheck=1 canned check results (offline), ?buyfail=1 every execute fails (=once: first only,
   // =quote: quotes fail), ?nofunds=1 quotes with a taker get txError, ?quoteage=<ms> shortens the quote lifetime.
   const q = new URLSearchParams(location.search);
   if (q.get('quoteage')) window.EC_QUOTE_MAX_AGE_MS = Number(q.get('quoteage'));
   const later = (ms, v) => new Promise(r => setTimeout(() => r(v), ms));
   window.buyLog = [];
-  let failedOnce = false;
+  let failedOnce = false, fixtureHoldings = null, lastSell = null;
   const FAIL = { error: 'Price moved more than your slippage allows. Try again.', code: 'slippage' };
   const mockCheck = (msg) => {
     const red = (msg.ca || '').startsWith('NV2R') || msg.symbol === 'Punch';
@@ -60,9 +66,33 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
     }
     if (msg.type === 'buy:execute') {
       await later(600);
+      if (lastSell && fixtureHoldings) { const h = fixtureHoldings.find(x => x.ca === lastSell.ca); if (h) { const f = 1 - Number(lastSell.amount) / Number(h.amountRaw); h.amountRaw = String(BigInt(h.amountRaw) - BigInt(lastSell.amount)); h.valueUsd *= f; if (h.unrealizedUsd != null) h.unrealizedUsd *= f; if (h.amountRaw === '0') fixtureHoldings = fixtureHoldings.filter(x => x !== h); } lastSell = null; }
       const fail = q.get('buyfail') === '1' || (q.get('buyfail') === 'once' && !failedOnce);
       if (fail) { failedOnce = true; return { ok: false, body: FAIL }; }
       return { ok: true, body: { signature: '5fakeSigWz3d8qJ1vN9Kx2mPq7rT4uY6hB8cD0eF', status: 'Success' } };
+    }
+    if (msg.type === 'sell:quote') {
+      await later(250);
+      lastSell = { ca: msg.ca, amount: msg.amount };
+      const inUi = Number(msg.amount) / 1e6, outUsd = inUi * 0.00055, nofunds = q.get('nofunds');
+      return { ok: true, body: { ca: msg.ca, symbol: 'PUNCH', inAmount: msg.amount, inUi, decimals: 6, outLamports: String(Math.round(outUsd / 200 * 1e9)), outSol: outUsd / 200, outUsd,
+        priceUsdJup: 0.00055, priceUsdMarket: 0.00056, overMarketPct: -1.8, requestId: 'req-s', transaction: nofunds ? null : 'AAAA',
+        ...(nofunds ? { txError: 'Insufficient funds' } : {}), quotedAt: Date.now() } };
+    }
+    // My bags: ?holdingsfail=1 fails the read, ?nopnl=1 drops CoinGecko PnL.
+    if (msg.type === 'holdings') {
+      await later(300);
+      if (q.get('holdingsfail')) return { ok: false, body: { error: 'Could not read the wallet from CoinGecko (CoinGecko 503)', code: 'upstream' } };
+      const pnl = !q.get('nopnl');
+      if (!fixtureHoldings) fixtureHoldings = [
+        { ca: 'NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump', symbol: 'PUNCH', name: 'Punch', decimals: 6, amountRaw: '23809523810', priceUsd: 0.00056, valueUsd: 13.33, avgBuyUsd: 0.00042, unrealizedUsd: 3.33, realizedUsd: 0 },
+        { ca: '4CxjZyMNoF1p6eXHXHv1TWpS2X47CuUmLwtGe18spump', symbol: 'mihao', name: 'ni hao cat', decimals: 6, amountRaw: '17316994', priceUsd: 0.00322, valueUsd: 0.0558, avgBuyUsd: 0.00334, unrealizedUsd: -0.002, realizedUsd: 0 },
+        { ca: 'DusT1111111111111111111111111111111111pump', symbol: 'DUST', name: 'Dust', decimals: 6, amountRaw: '1200', priceUsd: 0.000002, valueUsd: 0.0000024, avgBuyUsd: 0.0001, unrealizedUsd: -0.0001, realizedUsd: 0 },
+        { ca: 'SpaM1111111111111111111111111111111111pump', symbol: 'FREEAIRDROP', name: 'Claim at scam.xyz', decimals: 6, amountRaw: '1000000000', priceUsd: null, valueUsd: null, avgBuyUsd: null, unrealizedUsd: null, realizedUsd: null },
+        { ca: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', symbol: 'USDT', name: 'USDT', decimals: 6, amountRaw: '357425', priceUsd: 1, valueUsd: 0.357, avgBuyUsd: null, unrealizedUsd: null, realizedUsd: null },
+      ];
+      const holdings = fixtureHoldings.map(h => pnl ? h : { ...h, avgBuyUsd: null, unrealizedUsd: null, realizedUsd: null });
+      return { ok: true, body: { owner: msg.owner, sol: { raw: '25483208', usd: 1.46 }, holdings, pnl, asOf: Date.now() } };
     }
     // Stub of the Tell wallet page. Each connect (Connect / Switch) moves to the next stub account;
     // ?acctswitch=1 makes the first sign find the wallet on another account (panel re-quotes and retries).
@@ -79,9 +109,9 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
   const ACCOUNTS = { Phantom: ['7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU', 'HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH'],
                      Solflare: ['9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM', '5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9'] };
   let stubWallet = 'Phantom', stubAcct = null, stubIdx = 0, switchedOnce = false;
-  window.chrome = { storage: { session }, runtime: { lastError: null, onMessage: { addListener() {} }, sendMessage(msg, cb) {
+  window.chrome = { storage: { session, local, onChanged: { addListener: (l) => anyListeners.push(l) } }, runtime: { lastError: null, onMessage: { addListener() {} }, sendMessage(msg, cb) {
     if (msg.type === 'select') { window.lastOpen = msg.open; session.set({ selection: msg.selection }); return; }
-    if (/^(buy|wallet):/.test(msg.type)) { buyLog.push(msg); mockBuy(msg).then(cb); return; }
+    if (/^(buy|sell|wallet):|^holdings$/.test(msg.type)) { buyLog.push(msg); mockBuy(msg).then(cb); return; }
     if (q.get('mockcheck')) { later(400).then(() => cb({ ok: true, body: mockCheck(msg) })); return; }
     const who = msg.ca ? `ca=${msg.ca}` : `symbol=${msg.symbol}`;
     fetch(`${window.EC_API||'http://localhost:8787'}/check?${who}&since=${msg.since}`)
@@ -92,7 +122,7 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
 <!-- Toggle the feed between X's dark and light themes to check the badge on both. -->
 <button id="theme" type="button" onclick="this.textContent=document.documentElement.classList.toggle('x-light')?'Light X':'Dark X'">Dark X</button>
 <div id="feed"></div>
-<aside id="sidepanel"><div id="context"></div><div id="root"></div></aside>
+<aside id="sidepanel"><nav id="tabs" role="tablist"><button type="button" role="tab" data-tab="check" aria-selected="true">Check</button><button type="button" role="tab" data-tab="bags" aria-selected="false">My bags</button></nav><div id="context"></div><div id="root"></div><div id="bags" hidden></div></aside>
 <script>
   const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   const tweets = [

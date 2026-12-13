@@ -1,7 +1,8 @@
 // Panel markup shared by the extension and the web demo. Plain strings, no framework.
 import { BRAND, BRAND_VARS, LEVEL_COLORS, MARK_SVG } from "./brand.ts";
 import { BUY_MAX_SOL, BUY_MIN_SOL, BUY_PRESETS_SOL, parseSol } from "./types.ts";
-import type { AmbiguousResult, BuyQuote, CheckResult, Level, Resolution, Seller } from "./types.ts";
+import type { AmbiguousResult, BuyQuote, CheckResult, Holding, Level, Resolution, Seller, SellQuote } from "./types.ts";
+import { DUST_USD, isDust, pnlPct, totals, uiAmount } from "./bags.ts";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -230,6 +231,139 @@ export function renderBuyBox(s: BuyBoxState): string {
 </section>`;
 }
 
+// ---- My bags ----
+
+export const SELL_PCTS = [25, 50, 100] as const;
+
+export type SellPhase = "idle" | "quoting" | "signing" | "sending" | "done" | "error";
+
+/** One holding with its sell box state. */
+export interface BagRow {
+  h: Holding;
+  pct: number | null; // picked sell size
+  phase: SellPhase;
+  quote: SellQuote | null;
+  signature: string | null;
+  error: string | null;
+  soldOut?: boolean; // everything sold just now: show only the receipt
+}
+
+/** What the bags view shows. */
+export type BagsView =
+  | { status: "no-wallet"; connecting: boolean; error: string | null }
+  | { status: "loading"; wallet: string }
+  | { status: "error"; wallet: string; error: string }
+  | {
+      status: "ok";
+      wallet: string;
+      rows: BagRow[];
+      sol: { raw: string; usd: number | null } | null;
+      pnl: boolean;
+      asOf: number;
+      hideDust: boolean; // "Hide balances under $0.01", on by default
+    };
+
+const price = (v: number | null) => (v == null ? "–" : `$${compact(v)}`);
+const signedUsd = (v: number) => `${v < 0 ? "−" : "+"}$${compact(Math.abs(v))}`;
+
+const SELL_BUSY: Partial<Record<SellPhase, string>> = {
+  quoting: "Getting a price…",
+  signing: "Approve in your wallet…",
+  sending: "Sending…",
+};
+
+function bagCard(r: BagRow, pnlLoaded: boolean): string {
+  const h = r.h;
+  const ca = esc(h.ca);
+  if (r.soldOut) {
+    const link = r.signature ? `<a href="https://solscan.io/tx/${esc(r.signature)}" target="_blank" rel="noopener">view on Solscan</a>` : "";
+    return `<section class="buy bag"><div class="buy-head"><h4>$${esc(h.symbol)}</h4></div>
+  <p class="buy-status done"><span class="ok">Sold all ✓</span>${link}</p></section>`;
+  }
+  const p = pnlPct(h);
+  const dir = p == null ? "" : p >= 0 ? "up" : "down";
+  const busy = SELL_BUSY[r.phase];
+  const locked = r.phase === "signing" || r.phase === "sending";
+  const chips = SELL_PCTS.map(
+    (v) => `<button type="button" class="amt" data-sell-pct="${v}" data-ca="${ca}" aria-pressed="${r.pct === v}"${locked ? " disabled" : ""}>${v === 100 ? "All" : `${v}%`}</button>`,
+  ).join("");
+  let line = "";
+  if (r.quote && r.pct != null && r.phase !== "error") {
+    const note = marketNote(r.quote.overMarketPct);
+    line = `You get <b class="num">~${compact(r.quote.outSol)} SOL</b>${r.quote.outUsd != null ? ` (${usd(r.quote.outUsd)})` : ""}${note ? ` · ${note}` : ""}`;
+  } else if (r.pct == null) line = "Pick how much to sell.";
+  const txError = r.quote && !r.quote.transaction && r.quote.txError && r.phase === "idle" ? r.quote.txError : null;
+  let status = "";
+  if (txError) status = `<p class="buy-status err" role="alert">${esc(txError)}</p>`;
+  else if (r.phase === "done" && r.signature)
+    status = `<p class="buy-status done"><span class="ok">Sold ✓</span><a href="https://solscan.io/tx/${esc(r.signature)}" target="_blank" rel="noopener">view on Solscan</a></p>`;
+  else if (r.phase === "error" && r.error) status = `<p class="buy-status err" role="alert">${esc(r.error)}</p>`;
+  else if (busy) status = `<p class="buy-status"><i class="pulse" aria-hidden="true"></i>${busy}</p>`;
+  const canSell = r.pct != null && !busy && !txError;
+  return `<section class="buy bag">
+  <div class="buy-head"><h4>$${esc(h.symbol)} · <span class="num">${compact(uiAmount(h.amountRaw, h.decimals))}</span></h4>${p != null ? `<span class="v num" data-dir="${dir}">${pct(p)}</span>` : ""}</div>
+  <dl>
+    <dt>Bought at (average)</dt><dd>${h.avgBuyUsd != null ? price(h.avgBuyUsd) : "–"}</dd>
+    <dt>Now</dt><dd>${price(h.priceUsd)}</dd>
+    <dt>Worth</dt><dd>${h.valueUsd != null ? `$${compact(h.valueUsd)}` : "–"}${h.unrealizedUsd != null && h.avgBuyUsd != null ? ` (${signedUsd(h.unrealizedUsd)})` : ""}</dd>
+    ${h.realizedUsd ? `<dt>Already taken</dt><dd>${signedUsd(h.realizedUsd)}</dd>` : ""}
+  </dl>
+  ${pnlLoaded && h.avgBuyUsd == null ? `<p class="s">No buys of this token found for the wallet (received by transfer or airdrop?), so no profit to show.</p>` : ""}
+  <div class="amts" role="group" aria-label="How much to sell">${chips}</div>
+  <p class="quote" aria-live="polite">${line}</p>
+  <button type="button" class="go" data-sell-go="${ca}"${canSell ? "" : " disabled"}>${r.phase === "error" ? "Try again" : "Sell"}</button>
+  <div aria-live="polite">${status}</div>
+</section>`;
+}
+
+function card(pillText: string, body: string, extra = ""): string {
+  return `<div class="ec unknown"><header>${BRAND_SLOT}</header><section class="verdict"><span class="pill">${pillText}</span><p>${body}</p>${extra}</section></div>`;
+}
+
+/** "My bags": what the connected wallet holds, its profit (CoinGecko wallet PnL), and a sell box per token. */
+export function renderBags(v: BagsView): string {
+  if (v.status === "no-wallet") {
+    return card(
+      "My bags",
+      "Connect a wallet to see what it holds and how each token is doing.",
+      `<div class="buy"><button type="button" class="go" data-bags-connect${v.connecting ? " disabled" : ""}>${v.connecting ? "Pick a wallet in the Tell tab…" : "Connect wallet"}</button>${v.error ? `<p class="buy-status err" role="alert">${esc(v.error)}</p>` : ""}</div>`,
+    );
+  }
+  if (v.status === "loading") {
+    return `<div class="ec loading"><header>${BRAND_SLOT}</header><section class="verdict"><p><i class="pulse" aria-hidden="true"></i>Reading ${short(v.wallet)} from CoinGecko…</p></section></div>`;
+  }
+  if (v.status === "error") return card("Couldn't read the wallet", esc(v.error), `<div class="buy"><button type="button" class="go" data-bags-retry>Try again</button></div>`);
+
+  const live = v.rows.filter((r) => !r.soldOut).map((r) => r.h);
+  const t = totals(live);
+  const head = `<div class="stats">
+    <div><span class="k">Worth now${v.sol ? ` · plus ${compact(uiAmount(v.sol.raw, 9))} SOL` : ""}</span><span class="v num">$${compact(t.valueUsd)}</span></div>
+    <div><span class="k">Profit</span><span class="v num"${t.pct != null ? ` data-dir="${t.pct >= 0 ? "up" : "down"}"` : ""}>${t.pct != null ? pct(t.pct) : "–"}</span></div>
+  </div>`;
+  // A card being sold, or just sold, stays on screen whatever its value.
+  const busy = (r: BagRow) => r.soldOut || r.pct != null || r.phase !== "idle";
+  const shown = v.hideDust ? v.rows.filter((r) => busy(r) || !isDust(r.h)) : v.rows;
+  const hidden = v.rows.length - shown.length;
+  const dustCount = v.rows.filter((r) => !r.soldOut && isDust(r.h)).length;
+  const toggle = dustCount
+    ? `<button type="button" class="dust" role="switch" aria-checked="${v.hideDust}" data-bags-dust>
+    <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+    <span>Hide balances under $${DUST_USD}${v.hideDust && hidden ? ` <span class="s">(${hidden} hidden)</span>` : ""}</span></button>`
+    : "";
+  const body = !v.rows.length
+    ? `<section class="verdict"><p>${short(v.wallet)} holds no tokens besides SOL.</p></section>`
+    : shown.length
+      ? shown.map((r) => bagCard(r, v.pnl)).join("")
+      : `<section class="verdict"><p>Every token here is worth under $${DUST_USD}. Turn the switch off to see them.</p></section>`;
+  const time = new Date(v.asOf).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return `<div class="ec bags"><header>${BRAND_SLOT}</header>
+  ${head}
+  ${toggle}
+  ${body}
+  <p class="note">Holdings, prices and profit for ${short(v.wallet)} from CoinGecko, ${time}.${v.pnl ? "" : " Profit is missing: CoinGecko's wallet PnL didn't answer."} Changes can take a minute to show.</p>
+</div>`;
+}
+
 /** Level chip colours, from the brand tokens. */
 const LEVEL_CSS = (Object.keys(LEVEL_COLORS) as Level[])
   .map((l) => `.ec.${l}{--chip:${LEVEL_COLORS[l][0]};--on-chip:${LEVEL_COLORS[l][1]}}`)
@@ -375,6 +509,17 @@ ${LEVEL_CSS}
 .ec .buy-status{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:0 4px;font-size:14px;line-height:20px;font-weight:500}
 .ec .buy-status .ok{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:14px;background:var(--up);color:var(--on-up);font-weight:600}
 .ec .buy-status a{text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1.5px}
+.ec .bag dl{margin:0 4px}
+.ec .dust{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:10px 14px;border:0;border-radius:16px;background:var(--row);color:var(--ink);
+  font:500 14px/20px var(--font);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ec .dust:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.ec .dust .s{color:var(--label);font-size:13px}
+.ec .dust .track{flex:none;position:relative;width:36px;height:20px;border-radius:10px;background:var(--row-deep);transition:background var(--ease)}
+.ec .dust .thumb{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--page);box-shadow:0 1px 2px rgb(17 17 17 / .25);transition:transform var(--spring)}
+.ec .dust[aria-checked="true"] .track{background:var(--ink)}
+.ec .dust[aria-checked="true"] .thumb{transform:translateX(16px)}
+.ec .bag .buy-head .v.num{height:28px;font-size:16px}
+.ec .bag .s{padding:0 4px}
 .ec .buy-status.err{padding:10px 14px;border-radius:16px;background:var(--down);color:var(--on-down)}
 
 @keyframes ec-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.7);opacity:.35}}

@@ -6,8 +6,13 @@
   <link rel="stylesheet" href="sidepanel.css">
 </head>
 <body>
+  <nav id="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="check" aria-selected="true">Check</button>
+    <button type="button" role="tab" data-tab="bags" aria-selected="false">My bags</button>
+  </nav>
   <div id="context"></div>
   <div id="root"></div>
+  <div id="bags" hidden></div>
   <script src="sidepanel.js"></script>
 </body>
 </html>

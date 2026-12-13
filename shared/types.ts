@@ -102,6 +102,49 @@ export interface BuyQuote {
   quotedAt: number; // ms epoch
 }
 
+/** GET /sell/quote?ca=<mint>&amount=<raw token units>&taker=<wallet?>: token -> SOL. */
+export interface SellQuote {
+  ca: string;
+  symbol: string;
+  inAmount: string; // token in, raw
+  inUi: number; // token in, human units
+  decimals: number;
+  outLamports: string; // SOL out, raw
+  outSol: number;
+  outUsd: number | null; // USD value of the SOL out
+  priceUsdJup: number | null; // effective USD per token on this route
+  priceUsdMarket: number | null;
+  overMarketPct: number | null; // negative: selling under market
+  requestId: string; // pass to /buy/execute (same Jupiter /execute)
+  transaction: string | null;
+  txError?: string;
+  quotedAt: number;
+}
+
+/** One token the wallet holds (GET /holdings): CoinGecko wallet balances joined with wallet PnL. */
+export interface Holding {
+  ca: string;
+  symbol: string;
+  name: string;
+  decimals: number;
+  amountRaw: string; // held, raw units
+  priceUsd: number | null;
+  valueUsd: number | null;
+  // From CoinGecko wallet PnL; null when it has no trades for this token (airdrop, transfer) or PnL failed.
+  avgBuyUsd: number | null;
+  unrealizedUsd: number | null;
+  realizedUsd: number | null;
+}
+
+/** GET /holdings?owner=<wallet> */
+export interface HoldingsRes {
+  owner: string;
+  sol: { raw: string; usd: number | null } | null; // native SOL, kept out of holdings
+  holdings: Holding[]; // biggest value first
+  pnl: boolean; // false: PnL call failed, so the PnL fields are all null
+  asOf: number;
+}
+
 /** POST /buy/execute body */
 export interface BuyExecuteReq {
   requestId: string;
