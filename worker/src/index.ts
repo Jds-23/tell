@@ -8,6 +8,7 @@ import { walletPageHtml } from "./walletPage.ts";
 import { tryPostRoute } from "./tryPost.ts";
 import { tryPageRoute } from "./tryPage.ts";
 import { CheckFailure, fetchCheck, makeCg, resolveTicker } from "./fetchCheck.ts";
+import { verdict } from "./analyze.ts";
 
 const CACHE_SECONDS = 30;
 // Cache API is a no-op on workers.dev, so also keep a small per-isolate memory cache.
@@ -99,7 +100,9 @@ export async function runCheck(params: URLSearchParams, ctx: Pick<ExecutionConte
       const d = await resolveTicker(cg, symbol);
       const resolution = { via: "ticker" as const, ticker: symbol, candidates: d.candidates.length, confident: d.confident };
       if (d.confident && d.top) {
-        result = { ...(await fetchCheck(cg, d.top.ca, at)), kind: "check", resolution };
+        const check = { ...(await fetchCheck(cg, d.top.ca, at)), kind: "check" as const, resolution: d.lookalike ? { ...resolution, lookalike: d.lookalike } : resolution };
+        check.verdict = verdict(check); // re-run now that resolution (and any lookalike) is attached
+        result = check;
       } else {
         const alternatives = d.candidates.slice(0, 5).map((c) => ({ ca: c.ca, name: c.name, liquidityUsd: c.liquidityUsd }));
         result = {
@@ -111,7 +114,9 @@ export async function runCheck(params: URLSearchParams, ctx: Pick<ExecutionConte
         } satisfies AmbiguousResult;
       }
     } else {
-      result = { ...(await fetchCheck(cg, ca, at)), kind: "check", resolution: { via: "address", candidates: 1, confident: true } };
+      const check = { ...(await fetchCheck(cg, ca, at)), kind: "check" as const, resolution: { via: "address" as const, candidates: 1, confident: true } };
+      check.verdict = verdict(check);
+      result = check;
     }
     if (mem.size > 500) mem.clear();
     mem.set(cacheKey.url, { at: Date.now(), body: JSON.stringify(result) });

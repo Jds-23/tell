@@ -52,24 +52,61 @@ describe("decide", () => {
   const c = (ca: string, liq: number) => ({ ca, symbol: "X", name: ca, liquidityUsd: liq, volume24hUsd: 0 });
 
   it("is confident with a single token", () => {
-    expect(decide([c("A", 10)]).confident).toBe(true);
+    const d = decide([c("A", 10)]);
+    expect(d.confident).toBe(true);
+    expect(d.lookalike).toBeNull();
   });
 
-  it("picks the top token when it clearly dominates the runner-up", () => {
-    const d = decide([c("A", 1_000_000), c("B", 100)]);
+  it("is confident with no lookalike at 5x or more", () => {
+    const d = decide([c("A", 60_000), c("B", 10_000)]); // 6x
     expect(d.confident).toBe(true);
     expect(d.top?.ca).toBe("A");
-    expect(decide([c("A", 100_000), c("B", 10_000)]).confident).toBe(true); // exactly 10x
-    expect(decide([c("A", 200_000), c("B", 20_000), c("C", 5)]).confident).toBe(true);
+    expect(d.lookalike).toBeNull();
+    const exact = decide([c("A", 50_000), c("B", 10_000)]); // exactly 5x
+    expect(exact.confident).toBe(true);
+    expect(exact.lookalike).toBeNull();
   });
 
-  it("asks when the top tokens are close", () => {
-    expect(decide([c("A", 50_000), c("B", 10_000)]).confident).toBe(false); // 5x
-    expect(decide([c("A", 499), c("B", 100)]).confident).toBe(false);
+  it("is confident with a caution lookalike from 3x up to 5x", () => {
+    for (const d of [decide([c("A", 40_000), c("B", 10_000)]), decide([c("A", 30_000), c("B", 10_000)])]) {
+      expect(d.confident).toBe(true);
+      expect(d.lookalike?.level).toBe("caution");
+    }
+  });
+
+  it("is confident with a high lookalike from 2x up to 3x", () => {
+    for (const d of [decide([c("A", 25_000), c("B", 10_000)]), decide([c("A", 20_000), c("B", 10_000)])]) {
+      expect(d.confident).toBe(true);
+      expect(d.lookalike?.level).toBe("high");
+    }
+  });
+
+  it("asks when the top tokens are within 2x", () => {
+    const d = decide([c("A", 19_000), c("B", 10_000)]); // 1.9x
+    expect(d.confident).toBe(false);
+    expect(d.lookalike).toBeNull();
   });
 
   it("asks when even the top token is too thin to trust", () => {
     expect(decide([c("A", 5_000), c("B", 1)]).confident).toBe(false);
+    expect(decide([c("A", 9_999), c("B", 0)]).confident).toBe(false);
+  });
+
+  it("names the runner-up in the lookalike, with the ratio", () => {
+    const d = decide([c("A", 40_000), c("B", 10_000)]);
+    expect(d.lookalike).toEqual({ level: "caution", ratio: 4, ca: "B", name: "B" });
+  });
+
+  it("compares against the second token when there are three", () => {
+    const d = decide([c("A", 25_000), c("B", 10_000), c("C", 1)]);
+    expect(d.confident).toBe(true);
+    expect(d.lookalike).toMatchObject({ level: "high", ratio: 2.5, ca: "B" });
+  });
+
+  it("treats a zero-liquidity runner-up as a clear win", () => {
+    const d = decide([c("A", 20_000), c("B", 0)]);
+    expect(d.confident).toBe(true);
+    expect(d.lookalike).toBeNull();
   });
 
   it("has no top token when nothing matched", () => {
