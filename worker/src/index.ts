@@ -4,6 +4,7 @@ import { BuyFailure, execute, quote, sellQuote, type BuyKeys } from "./buy.ts";
 import { HoldingsFailure, holdings } from "./holdings.ts";
 import { privacyPageHtml } from "./privacyPage.ts";
 import { walletPageHtml } from "./walletPage.ts";
+import { tryPostRoute } from "./tryPost.ts";
 import { CheckFailure, fetchCheck, makeCg, resolveTicker } from "./fetchCheck.ts";
 
 const CACHE_SECONDS = 30;
@@ -38,6 +39,7 @@ export default {
         headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=3600" },
       });
     }
+    if (url.pathname === "/try/post") return tryPostRoute(url, json);
     if (url.pathname === "/buy/quote" || url.pathname === "/buy/execute" || url.pathname === "/sell/quote") return buy(req, url);
     if (url.pathname === "/holdings") {
       try {
