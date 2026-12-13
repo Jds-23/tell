@@ -120,7 +120,30 @@ document.addEventListener("click", (e) => {
     hideSoon();
   }
 });
-window.addEventListener("scroll", () => activeBadge && !pinned && hideSoon(), { passive: true });
+function hideNow() {
+  clearTimeout(hideTimer);
+  host.style.display = "none";
+  activeBadge = null;
+  pinned = false;
+}
+
+// Keep the panel glued to its badge: re-place on scroll/resize and whenever the panel's size changes
+// (it grows after first paint as the logo and fonts load). Close it once the badge leaves the screen.
+let rafQueued = false;
+function follow() {
+  if (rafQueued) return;
+  rafQueued = true;
+  requestAnimationFrame(() => {
+    rafQueued = false;
+    if (!activeBadge || host.style.display === "none") return;
+    const r = activeBadge.getBoundingClientRect();
+    if (!activeBadge.isConnected || r.bottom < 0 || r.top > window.innerHeight) return hideNow();
+    placePanel(activeBadge);
+  });
+}
+window.addEventListener("scroll", follow, { passive: true, capture: true });
+window.addEventListener("resize", follow, { passive: true });
+new ResizeObserver(follow).observe(root);
 
 // ---- Badge ----
 const BADGE_CSS = `
