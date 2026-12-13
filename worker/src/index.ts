@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { AmbiguousResult, CheckResponse } from "../../shared/types.ts";
 import { BuyFailure, execute, quote, type BuyKeys } from "./buy.ts";
+import { walletPageHtml } from "./walletPage.ts";
 import { CheckFailure, fetchCheck, makeCg, resolveTicker } from "./fetchCheck.ts";
 
 const CACHE_SECONDS = 30;
@@ -25,6 +26,11 @@ export default {
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     if (url.pathname === "/health") return json({ ok: true });
+    if (url.pathname === "/wallet") {
+      return new Response(walletPageHtml(), {
+        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY" },
+      });
+    }
     if (url.pathname === "/buy/quote" || url.pathname === "/buy/execute") return buy(req, url);
     if (url.pathname !== "/check") return json({ error: "Not found", code: "not_found" }, 404);
 
