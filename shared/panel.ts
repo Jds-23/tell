@@ -1,5 +1,5 @@
 // Panel markup shared by the extension and the web demo. Plain strings, no framework.
-import type { CheckResult, Level, Seller } from "./types.ts";
+import type { AmbiguousResult, CheckResult, Level, Resolution, Seller } from "./types.ts";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -38,6 +38,42 @@ function sellerLine(s: Seller): string {
 
 const yesNo = (v: boolean | null, yes: string, no: string) => (v == null ? "Unknown" : v ? yes : no);
 
+/** "Matched to the most-traded $X on Solana" note for ticker-only posts. */
+function matchNote(res: Resolution | undefined): string {
+  if (res?.via !== "ticker") return "";
+  const others = res.candidates > 1 ? ` · ${res.candidates} tokens share this ticker` : "";
+  return `<p class="match">No address in this post. Matched to the most-traded $${esc(res.ticker ?? "")} on Solana${others}.</p>`;
+}
+
+export function renderAmbiguous(r: AmbiguousResult): string {
+  const alts = r.resolution.alternatives ?? [];
+  return `
+<div class="ec unknown">
+  <header>
+    <div class="title"><b>$${esc(r.ticker)}</b><span>${r.resolution.candidates} tokens on Solana</span></div>
+    <span class="brand">Exit Check</span>
+  </header>
+  <section class="verdict">
+    <span class="pill">Which token?</span>
+    <p>${esc(r.verdict.headline)}</p>
+  </section>
+  <section class="sellers">
+    <h4>Biggest tokens using this ticker</h4>
+    <ul>${alts
+      .map(
+        (a) =>
+          `<li><span class="who"><a href="https://www.geckoterminal.com/solana/tokens/${esc(a.ca)}" target="_blank" rel="noopener">${short(a.ca)}</a></span><span class="sold">${esc(a.name)}</span><span class="story">${usd(a.liquidityUsd)} in pools</span></li>`,
+      )
+      .join("")}</ul>
+  </section>
+  <p class="match">Look for the token's address in the post or its replies. Scammers often copy popular tickers.</p>
+  <footer>
+    <span>Not financial advice</span>
+    <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Data by CoinGecko</a>
+  </footer>
+</div>`;
+}
+
 export function renderPanel(r: CheckResult): string {
   const { level, headline, reasons } = r.verdict;
   const img = r.token.image ? `<img class="logo" src="${esc(r.token.image)}" alt="" onerror="this.remove()">` : "";
@@ -60,6 +96,7 @@ export function renderPanel(r: CheckResult): string {
     <div class="title"><b>$${esc(r.token.symbol)}</b><span>${esc(r.token.name)}</span></div>
     <span class="brand">Exit Check</span>
   </header>
+  ${matchNote(r.resolution)}
   <section class="verdict">
     <span class="pill">${LEVEL_LABEL[level]}</span>
     <p>${esc(headline)}</p>
@@ -107,6 +144,7 @@ export const PANEL_CSS = `
 .ec.red{--accent:var(--red)}.ec.yellow{--accent:var(--yellow)}.ec.green{--accent:var(--green)}
 .ec header{display:flex;align-items:center;gap:10px;padding:12px 14px 8px}
 .ec .logo{width:28px;height:28px;border-radius:50%}
+.ec .match{margin:0 14px 8px;font-size:12px;color:#8b8d98}
 .ec .title{display:flex;flex-direction:column;min-width:0}.ec .title span{color:#8b8d98;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ec .brand{margin-left:auto;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#8b8d98}
 .ec .verdict{margin:0 14px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 16%,transparent);border-left:3px solid var(--accent)}
