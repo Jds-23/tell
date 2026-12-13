@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Exit Check",
+  "version": "0.1.0",
+  "description": "See who's selling to you before you tap buy. Hover a token on X to check it with CoinGecko onchain data.",
+  "host_permissions": ["https://*.workers.dev/*", "http://localhost:8787/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "content_scripts": [
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Dev fixture: mimics X's tweet DOM so the content script can be tested without logging in.
+     Serve the extension folder (python3 -m http.server 5500) and open /dev/fixture.html. -->
+<html><head><meta charset="utf-8"><title>Exit Check fixture</title>
+<style>body{background:#000;color:#e7e9ea;font:15px -apple-system,sans-serif;max-width:600px;margin:40px auto}
+article{border:1px solid #2f3336;padding:12px 16px;margin:0 0 12px}a{color:#1d9bf0;text-decoration:none}</style>
+<script>
+  // Stub of chrome.runtime that calls the local worker directly.
+  window.chrome = { runtime: { lastError: null, sendMessage(msg, cb) {
+    fetch(`http://localhost:8787/check?ca=${msg.ca}&since=${msg.since}`)
+      .then(async r => cb({ ok: r.ok, body: await r.json() }))
+      .catch(e => cb({ ok: false, body: { error: String(e) } }));
+  } } };
+</script></head><body>
+<div id="feed"></div>
+<script>
+  const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const tweets = [
+    { text: 'This is going to 10x 🚀 <a href="/search?q=%24Punch&src=cashtag_click">$Punch</a> CA: NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump', t: ago(3) },
+    { text: 'Just a normal tweet about <a href="/search?q=%24SOL&src=cashtag_click">$SOL</a>, no address.', t: ago(1) },
+  ];
+  document.getElementById('feed').innerHTML = tweets.map(x =>
+    `<article data-testid="tweet"><div><time datetime="${x.t}">${x.t}</time></div><div data-testid="tweetText">${x.text}</div></article>`).join('');
+</script>
+<script src="../dist/content.js"></script>
+</body></html>
