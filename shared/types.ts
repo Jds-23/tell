@@ -85,6 +85,7 @@ export interface BuyQuote {
   overMarketPct: number | null; // (jup / market - 1) * 100
   requestId: string; // Jupiter order id, needed for /buy/execute
   transaction: string | null; // base64 unsigned tx; null when no taker was given
+  txError?: string; // taker given but no tx built, e.g. "Insufficient funds"
   quotedAt: number; // ms epoch
 }
 

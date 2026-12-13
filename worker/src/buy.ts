@@ -220,6 +220,7 @@ export async function quote(sp: URLSearchParams, keys: BuyKeys, now = Date.now()
     overMarketPct: overMarketPct(jupPrice, tok.priceUsd),
     requestId,
     transaction: tx,
+    ...(p.taker && !tx ? { txError: typeof order.errorMessage === "string" && order.errorMessage ? order.errorMessage : "Jupiter could not build a transaction for this wallet" } : {}),
     quotedAt: now,
   };
 }

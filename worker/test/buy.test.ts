@@ -139,6 +139,17 @@ describe("quote", () => {
     const q = await quote(new URLSearchParams({ ca: CA, sol: "0.01", taker: TAKER }), KEYS);
     expect(q.transaction).toBe("AQID");
     expect(calls.find((c) => c.url.hostname === "api.jup.ag")!.url.searchParams.get("taker")).toBe(TAKER);
+    expect(q.txError).toBeUndefined();
+  });
+
+  it("reports why no transaction was built for the taker", async () => {
+    mockFetch({
+      jup: () => jsonRes(order({ transaction: "", errorCode: 1, errorMessage: "Insufficient funds" })),
+      cg: () => jsonRes(cgTok({ symbol: "NV2", decimals: 6, price_usd: "0.002" })),
+    });
+    const q = await quote(new URLSearchParams({ ca: CA, sol: "0.01", taker: TAKER }), KEYS);
+    expect(q.transaction).toBeNull();
+    expect(q.txError).toBe("Insufficient funds");
   });
 
   it("falls back to CoinGecko SOL price when Jupiter has no inUsdValue", async () => {
