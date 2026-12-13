@@ -49,7 +49,7 @@ Tell works on x.com and twitter.com only. No account, no tracking, no ads.
 - Screenshots (1280×800):
   - `screenshot-1-feed.png`
   - `screenshot-2-check.png`
-  - `screenshot-3-high-risk.png`
+  - `screenshot-3-which-token.png`
 - Small promo tile (440×280): `promo-small-440x280.png`
 - Marquee: skip it.
 
