@@ -64,8 +64,8 @@ export interface CheckError {
 
 // ---- Buy (GET /buy/quote, POST /buy/execute) ----
 
-/** SOL amounts offered in the buy box. */
-export const BUY_PRESETS_SOL = [0.05, 0.1, 0.25] as const;
+/** Fixed SOL amounts in the buy box; the third slot is an editable amount (BUY_CUSTOM_DEFAULT). */
+export const BUY_PRESETS_SOL = [0.05, 0.1] as const;
 
 /** The custom amount field: starts at the minimum, accepts BUY_MIN_SOL..BUY_MAX_SOL. */
 export const BUY_MIN_SOL = 0.001;
