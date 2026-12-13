@@ -82,6 +82,52 @@ export function renderAmbiguous(r: AmbiguousResult): string {
 </div>`;
 }
 
+/** Line chart of the price before and since the post, with a marker at the post. "" without enough data. */
+export function priceChart(r: CheckResult): string {
+  const raw = r.chart?.points ?? [];
+  const before = raw.filter(([t]) => t < r.since);
+  const after = raw.filter(([t]) => t > r.since && t < r.asOf);
+  if (!before.length || raw.length < 3) return "";
+  // Price at the post: the stat's own number, else the last close before it.
+  const atPost = r.price.atPost ?? before[before.length - 1][1];
+  const post: [number, number] = [r.since, atPost];
+  const end: [number, number] = [r.asOf, r.price.now || (after.length ? after[after.length - 1][1] : atPost)];
+  const left = [...before, post];
+  const right = [post, ...after, end];
+
+  const W = 308, H = 112, PX = 6, TOP = 22, BOT = 8;
+  const all = [...left, ...right];
+  const t0 = left[0][0], t1 = end[0];
+  let lo = Math.min(...all.map((p) => p[1])), hi = Math.max(...all.map((p) => p[1]));
+  if (hi === lo) (hi *= 1.01), (lo *= 0.99);
+  const x = (t: number) => PX + ((t - t0) / (t1 - t0 || 1)) * (W - 2 * PX);
+  const y = (v: number) => TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOT);
+  const path = (ps: [number, number][]) => ps.map(([t, v], k) => `${k ? "L" : "M"}${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join("");
+
+  const beforePct = (atPost / left[0][1] - 1) * 100;
+  const sincePct = r.price.changePct;
+  const dir = (v: number) => (v < 0 ? "down" : "up");
+  const word = (v: number) => (v < 0 ? `fell ${Math.abs(Math.round(v))}%` : `rose ${Math.round(v)}%`);
+  const label = `Price ${word(beforePct)} in the ${ago(t0, r.since)} before the post${sincePct == null ? "" : `, ${word(sincePct)} since`}.`;
+  const px = x(r.since);
+  const anchor = px < 40 ? "start" : px > W - 40 ? "end" : "middle";
+
+  return `<section class="chart">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">
+      <line class="post" x1="${px.toFixed(1)}" x2="${px.toFixed(1)}" y1="16" y2="${H - 2}"/>
+      <text x="${px.toFixed(1)}" y="11" text-anchor="${anchor}">Post</text>
+      <path class="before" d="${path(left)}"/>
+      <path class="after" d="${path(right)}"/>
+      <circle class="dot" cx="${px.toFixed(1)}" cy="${y(atPost).toFixed(1)}" r="4"/>
+      <circle class="now" cx="${x(end[0]).toFixed(1)}" cy="${y(end[1]).toFixed(1)}" r="3"/>
+    </svg>
+    <div class="legs">
+      <div><span class="k">${ago(t0, r.since)} before post</span><span class="v num" data-dir="${dir(beforePct)}">${pct(beforePct)}</span></div>
+      <div><span class="k">Since post</span>${sincePct == null ? `<span class="v num">–</span>` : `<span class="v num" data-dir="${dir(sincePct)}">${pct(sincePct)}</span>`}</div>
+    </div>
+  </section>`;
+}
+
 /** `slot` is markup placed right under the verdict (the side panel puts the buy box there). */
 export function renderPanel(r: CheckResult, slot = ""): string {
   const { level, headline, reasons } = r.verdict;
@@ -115,6 +161,7 @@ export function renderPanel(r: CheckResult, slot = ""): string {
     <div><span class="k">Price since this post</span><span class="v num"${change == null ? "" : ` data-dir="${change < 0 ? "down" : "up"}"`}>${change == null ? "–" : pct(change)}</span><span class="s">${ago(r.since, r.asOf)} ago</span></div>
     <div><span class="k">People who bought since</span><span class="v">${buyersLine}</span></div>
   </section>
+  ${priceChart(r)}
   ${
     r.sellers.length
       ? `<section class="sellers"><h4>Biggest sellers since this post</h4><ul>${r.sellers.map(sellerLine).join("")}</ul></section>`
@@ -421,6 +468,21 @@ ${LEVEL_CSS}
 .ec .v[data-dir="down"]{background:var(--down);color:var(--on-down)}
 .ec .v b.num{display:block;font-size:26px;line-height:36px}
 .ec .s{color:var(--label);font-size:12px;line-height:16px}
+
+.ec .chart{display:grid;gap:8px;padding:12px 12px 12px;border-radius:24px;background:var(--row)}
+.ec .chart svg{display:block;width:100%;height:auto;overflow:visible}
+.ec .chart path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.ec .chart .before{stroke:var(--label);stroke-width:2;opacity:.6}
+.ec .chart .after{stroke:var(--ink);stroke-width:2.5}
+.ec .chart .post{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3;opacity:.5}
+.ec .chart text{fill:var(--label);font:600 11px/1 var(--font);letter-spacing:.5px}
+.ec .chart .dot{fill:var(--ink);stroke:var(--row);stroke-width:2}
+.ec .chart .now{fill:var(--ink)}
+.ec .chart .legs{display:flex;justify-content:space-between;gap:8px;padding:0 2px}
+.ec .chart .legs>div{display:flex;align-items:center;gap:8px}
+.ec .chart .legs>div:last-child{flex-direction:row-reverse}
+.ec .chart .k{min-height:0}
+.ec .chart .v.num{height:24px;padding:0 8px;border-radius:8px;font-size:14px}
 
 .ec h4{margin:0 4px 8px}
 .ec ul{list-style:none;padding:0}

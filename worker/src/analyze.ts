@@ -1,4 +1,4 @@
-import type { CheckResult, Level, Seller } from "../../shared/types.ts";
+import type { CheckResult, Level, PriceChart, Seller } from "../../shared/types.ts";
 
 // Raw trade attributes from /onchain/networks/solana/tokens/{ca}/trades/range
 export interface RawTrade {
@@ -33,6 +33,7 @@ export interface AnalyzeInput {
   };
   topPool: { address: string; liquidityUsd: number } | null;
   candleAtPost: number | null; // close of the 1m candle at post time
+  chart?: PriceChart | null;
   trades: RawTrade[];
   complete: boolean;
   traders: Map<string, TraderStats>;
@@ -154,6 +155,7 @@ export function analyze(i: AnalyzeInput): CheckResult {
     since: i.since,
     asOf: i.asOf,
     price: { atPost, now: priceNow, changePct },
+    chart: i.chart ?? null,
     buyers: { count: buyers, underwater, underwaterPct },
     sellers,
     earlySellUsd,

@@ -1,4 +1,4 @@
-import type { CheckResult } from "../../shared/types.ts";
+import type { CheckResult, PriceChart } from "../../shared/types.ts";
 import { analyze, topSellerWallets, type RawTrade, type TraderStats } from "./analyze.ts";
 import { NATIVE, NOT_CHECKABLE, decide, rankCandidates, type Decision } from "./resolve.ts";
 
@@ -166,6 +166,50 @@ async function candleClose(cg: Cg, pool: string, since: number): Promise<number 
   return null;
 }
 
+// Candle sizes CoinGecko pool OHLCV accepts, smallest first.
+const FRAMES = [
+  { tf: "minute", aggregate: 1, step: 60, label: "1m" },
+  { tf: "minute", aggregate: 5, step: 300, label: "5m" },
+  { tf: "minute", aggregate: 15, step: 900, label: "15m" },
+  { tf: "hour", aggregate: 1, step: 3600, label: "1h" },
+  { tf: "hour", aggregate: 4, step: 14400, label: "4h" },
+  { tf: "hour", aggregate: 12, step: 43200, label: "12h" },
+  { tf: "day", aggregate: 1, step: 86400, label: "1d" },
+] as const;
+const CHART_MAX_POINTS = 150;
+const CHART_MIN_BEFORE = 3600;
+
+/** Chart window and candle size: as long before the post as since it (at least an hour), ≤ ~150 candles. */
+export function chartFrame(since: number, asOf: number) {
+  const from = since - Math.max(asOf - since, CHART_MIN_BEFORE);
+  const span = asOf - from;
+  const f = FRAMES.find((x) => span / x.step <= CHART_MAX_POINTS) ?? FRAMES[FRAMES.length - 1];
+  return { ...f, from, limit: Math.min(1000, Math.ceil(span / f.step) + 1) };
+}
+
+/** Close prices of the top pool around the post. Null when CoinGecko has none: the chart is optional. */
+export async function fetchChart(cg: Cg, pool: string, since: number, asOf: number): Promise<PriceChart | null> {
+  const f = chartFrame(since, asOf);
+  try {
+    const r = await cg(`/onchain/networks/${NET}/pools/${pool}/ohlcv/${f.tf}`, {
+      aggregate: f.aggregate,
+      before_timestamp: asOf,
+      limit: f.limit,
+      currency: "usd",
+      token: "base",
+      include_empty_intervals: "true",
+    });
+    const list: unknown[][] = r?.data?.attributes?.ohlcv_list ?? [];
+    const points = list
+      .map((c) => [num(c[0]), num(c[4])] as const)
+      .filter((p): p is [number, number] => p[0] != null && p[1] != null && p[1] > 0 && p[0] >= f.from - f.step)
+      .sort((a, b) => a[0] - b[0]);
+    return points.length >= 3 ? { points, tf: f.label } : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchCheck(cg: Cg, ca: string, since: number): Promise<CheckResult> {
   const asOf = Math.floor(Date.now() / 1000) - 30; // range `to` may not be in the future
   if (since > asOf - 60) since = asOf - 60;
@@ -191,8 +235,9 @@ export async function fetchCheck(cg: Cg, ca: string, since: number): Promise<Che
   // Second round: price at post + PnL for top sellers not covered by top traders.
   const missing = topSellerWallets(tradeSet.trades, ca, 5).filter((w) => !traders.has(w));
 
-  const [atPost] = await Promise.all([
+  const [atPost, chart] = await Promise.all([
     topPool ? candleClose(cg, topPool.address, since) : Promise.resolve(null),
+    topPool ? fetchChart(cg, topPool.address, since, asOf) : Promise.resolve(null),
     fillFromWalletPnl(cg, ca, missing, traders),
   ]);
 
@@ -215,6 +260,7 @@ export async function fetchCheck(cg: Cg, ca: string, since: number): Promise<Che
     },
     topPool,
     candleAtPost: atPost,
+    chart,
     trades: tradeSet.trades,
     complete: tradeSet.complete,
     traders,
