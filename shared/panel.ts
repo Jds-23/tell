@@ -326,13 +326,13 @@ export function renderBags(v: BagsView): string {
     return card(
       "My bags",
       "Connect a wallet to see what it holds and how each token is doing.",
-      `<div class="buy"><button type="button" class="go" data-bags-connect${v.connecting ? " disabled" : ""}>${v.connecting ? "Pick a wallet in the Tell tab…" : "Connect wallet"}</button>${v.error ? `<p class="buy-status err" role="alert">${esc(v.error)}</p>` : ""}</div>`,
+      `<div class="buy cta"><button type="button" class="go" data-bags-connect${v.connecting ? " disabled" : ""}>${v.connecting ? "Pick a wallet in the Tell tab…" : "Connect wallet"}</button>${v.error ? `<p class="buy-status err" role="alert">${esc(v.error)}</p>` : ""}</div>`,
     );
   }
   if (v.status === "loading") {
     return `<div class="ec loading"><header>${BRAND_SLOT}</header><section class="verdict"><p><i class="pulse" aria-hidden="true"></i>Reading ${short(v.wallet)} from CoinGecko…</p></section></div>`;
   }
-  if (v.status === "error") return card("Couldn't read the wallet", esc(v.error), `<div class="buy"><button type="button" class="go" data-bags-retry>Try again</button></div>`);
+  if (v.status === "error") return card("Couldn't read the wallet", esc(v.error), `<div class="buy cta"><button type="button" class="go" data-bags-retry>Try again</button></div>`);
 
   const live = v.rows.filter((r) => !r.soldOut).map((r) => r.h);
   const t = totals(live);
@@ -510,6 +510,7 @@ ${LEVEL_CSS}
 .ec .buy-status .ok{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:14px;background:var(--up);color:var(--on-up);font-weight:600}
 .ec .buy-status a{text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1.5px}
 .ec .bag dl{margin:0 4px}
+.ec .verdict .cta{justify-self:stretch;margin-top:8px;padding:0;background:none}
 .ec .dust{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:10px 14px;border:0;border-radius:16px;background:var(--row);color:var(--ink);
   font:500 14px/20px var(--font);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ec .dust:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
