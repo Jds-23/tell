@@ -1,10 +1,12 @@
 // Side panel: shows the post selected on x.com (stored by the background in storage.session).
 import { BRAND, MARK_SVG } from "../../shared/brand.ts";
 import { renderAmbiguous, renderError, renderLoading, renderPanel } from "../../shared/panel.ts";
+import { BUY_SLOT, initBuy, syncBuy } from "./buy.ts";
 import type { Selection } from "./messages.ts";
 
 const root = document.getElementById("root")!;
 const context = document.getElementById("context")!;
+initBuy(root);
 
 const EMPTY = `<div class="empty">
   <span class="mark" aria-hidden="true">${MARK_SVG}</span>
@@ -22,6 +24,7 @@ function render(sel: Selection | undefined) {
   if (!sel) {
     context.innerHTML = "";
     root.innerHTML = EMPTY;
+    syncBuy(undefined);
     return;
   }
   const what = sel.target.kind === "ca" ? `${sel.target.value.slice(0, 4)}…${sel.target.value.slice(-4)}` : `$${sel.target.value}`;
@@ -33,10 +36,11 @@ function render(sel: Selection | undefined) {
     s.status === "ok"
       ? s.data.kind === "ambiguous"
         ? renderAmbiguous(s.data)
-        : renderPanel(s.data)
+        : renderPanel(s.data, BUY_SLOT)
       : s.status === "error"
         ? renderError(s.msg)
         : renderLoading();
+  syncBuy(sel);
 }
 
 chrome.storage.session.get("selection").then(({ selection }) => render(selection as Selection | undefined));

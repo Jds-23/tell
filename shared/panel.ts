@@ -1,6 +1,7 @@
 // Panel markup shared by the extension and the web demo. Plain strings, no framework.
 import { BRAND, BRAND_VARS, LEVEL_COLORS, MARK_SVG } from "./brand.ts";
-import type { AmbiguousResult, CheckResult, Level, Resolution, Seller } from "./types.ts";
+import { BUY_PRESETS_SOL } from "./types.ts";
+import type { AmbiguousResult, BuyQuote, CheckResult, Level, Resolution, Seller } from "./types.ts";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -78,7 +79,8 @@ export function renderAmbiguous(r: AmbiguousResult): string {
 </div>`;
 }
 
-export function renderPanel(r: CheckResult): string {
+/** `slot` is markup placed right under the verdict (the side panel puts the buy box there). */
+export function renderPanel(r: CheckResult, slot = ""): string {
   const { level, headline, reasons } = r.verdict;
   const img = r.token.image ? `<img class="logo" src="${esc(r.token.image)}" alt="" onerror="this.remove()">` : "";
   const change = r.price.changePct;
@@ -105,6 +107,7 @@ export function renderPanel(r: CheckResult): string {
     <span class="pill">${LEVEL_LABEL[level]}</span>
     <p>${esc(headline)}</p>
   </section>
+  ${slot}
   <section class="stats">
     <div><span class="k">Price since this post</span><span class="v num"${change == null ? "" : ` data-dir="${change < 0 ? "down" : "up"}"`}>${change == null ? "–" : pct(change)}</span><span class="s">${ago(r.since, r.asOf)} ago</span></div>
     <div><span class="k">People who bought since</span><span class="v">${buyersLine}</span></div>
@@ -139,6 +142,85 @@ export function renderLoading(): string {
 
 export function renderError(msg: string): string {
   return `<div class="ec unknown"><header>${BRAND_SLOT}</header><section class="verdict"><span class="pill">Couldn't check</span><p>${esc(msg)}</p></section></div>`;
+}
+
+// ---- Buy box ----
+
+export type BuyPhase = "idle" | "quoting" | "connecting" | "signing" | "sending" | "done" | "error";
+
+export interface BuyBoxState {
+  level: Level;
+  symbol: string;
+  sol: number | null; // picked preset
+  phase: BuyPhase;
+  quote: BuyQuote | null;
+  pubkey: string | null; // connected wallet
+  ack: boolean; // "I read who's selling" (red verdicts only)
+  signature: string | null;
+  error: string | null;
+}
+
+/** 1234567 -> "1.23M", 12.345 -> "12.35", 0.000123 -> "0.000123". */
+export function compact(v: number): string {
+  if (!Number.isFinite(v)) return "–";
+  if (v >= 1000) return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 2 }).format(v);
+  if (v >= 1) return new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(v);
+  return new Intl.NumberFormat("en", { maximumSignificantDigits: 3 }).format(v);
+}
+
+/** "2.4% over market price", "1.1% under market price", or "" when unknown. */
+export function marketNote(p: number | null): string {
+  if (p == null || !Number.isFinite(p)) return "";
+  const a = Math.abs(p);
+  return `${a.toFixed(a < 10 ? 1 : 0)}% ${p < 0 ? "under" : "over"} market price`;
+}
+
+const BUSY: Partial<Record<BuyPhase, string>> = {
+  quoting: "Getting a price…",
+  connecting: "Connecting wallet…",
+  signing: "Approve in Phantom…",
+  sending: "Sending…",
+};
+
+/** The buy box under the verdict. Pure: the side panel re-renders it from state on every change. */
+export function renderBuyBox(s: BuyBoxState): string {
+  const busy = BUSY[s.phase];
+  const locked = s.phase === "connecting" || s.phase === "signing" || s.phase === "sending";
+  const red = s.level === "red";
+  const wallet = s.pubkey
+    ? `<span class="wallet" title="${esc(s.pubkey)}">${short(s.pubkey)}</span>`
+    : `<button type="button" class="connect" data-buy-connect${locked ? " disabled" : ""}>Connect wallet</button>`;
+  const chips = BUY_PRESETS_SOL.map(
+    (v) =>
+      `<button type="button" class="amt" data-buy-sol="${v}" aria-pressed="${s.sol === v}"${locked ? " disabled" : ""}>${v} SOL</button>`,
+  ).join("");
+
+  let line = "";
+  if (s.quote && s.sol != null && s.phase !== "error") {
+    const note = marketNote(s.quote.overMarketPct);
+    line = `You get <b class="num">~${compact(s.quote.outUi)}</b> ${esc(s.quote.symbol || s.symbol)}${note ? ` · ${note}` : ""}`;
+  } else if (s.sol == null) line = "Pick an amount to see what you get.";
+
+  // Quote built for a wallet that can't do this trade (e.g. not enough SOL): say why, no Buy.
+  const txError = s.quote && !s.quote.transaction && s.quote.txError && s.phase === "idle" ? s.quote.txError : null;
+  let status = "";
+  if (txError) status = `<p class="buy-status err" role="alert">${esc(/insufficient/i.test(txError) ? `${txError} — top up SOL` : txError)}</p>`;
+  else if (s.phase === "done" && s.signature)
+    status = `<p class="buy-status done"><span class="ok">Bought ✓</span><a href="https://solscan.io/tx/${esc(s.signature)}" target="_blank" rel="noopener">view on Solscan</a></p>`;
+  else if (s.phase === "error" && s.error) status = `<p class="buy-status err" role="alert">${esc(s.error)}</p>`;
+  else if (busy) status = `<p class="buy-status"><i class="pulse" aria-hidden="true"></i>${busy}</p>`;
+
+  const canBuy = s.sol != null && !busy && !txError && (!red || s.ack);
+  const label =
+    s.phase === "error" ? (red ? "Try again anyway" : "Try again") : s.phase === "done" ? "Buy again" : red ? "Buy anyway" : "Buy";
+  return `<section class="buy" data-buy>
+  <div class="buy-head"><h4>Buy $${esc(s.symbol)}</h4>${wallet}</div>
+  <div class="amts" role="group" aria-label="Amount to spend">${chips}</div>
+  <p class="quote" aria-live="polite">${line}</p>
+  ${red ? `<label class="ack"><input type="checkbox" data-buy-ack${s.ack ? " checked" : ""}${locked ? " disabled" : ""}><span>I read who's selling</span></label>` : ""}
+  <button type="button" class="go" data-buy-go${canBuy ? "" : " disabled"}>${label}</button>
+  <div aria-live="polite">${status}</div>
+</section>`;
 }
 
 /** Level chip colours, from the brand tokens. */
@@ -233,9 +315,42 @@ ${LEVEL_CSS}
 .ec footer a{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:14px;background:var(--ink);color:var(--on-ink);font-weight:500;transition:border-radius var(--spring)}
 .ec footer a:hover{border-radius:8px;text-decoration:none}
 
+.ec .buy{display:grid;gap:10px;padding:14px 14px 16px;border-radius:24px;background:var(--row)}
+.ec .buy-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}
+.ec .buy-head h4{margin:0 4px}
+.ec .buy button{font-family:inherit;cursor:pointer;border:0;-webkit-tap-highlight-color:transparent}
+.ec .buy button:disabled{cursor:default}
+.ec .buy button:focus-visible,.ec .ack input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.ec .connect{height:28px;padding:0 12px;border-radius:14px;background:var(--ink);color:var(--on-ink);font-size:12px;line-height:16px;font-weight:500;transition:border-radius var(--spring)}
+.ec .connect:hover:not(:disabled){border-radius:8px}
+.ec .wallet{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:14px;background:var(--row-deep);font:500 12px/16px ui-monospace,SFMono-Regular,Menlo,monospace}
+.ec .wallet::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--up)}
+.ec .amts{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.ec .amt{height:40px;padding:0 8px;border-radius:6px;background:var(--page);color:var(--ink);font-size:14px;line-height:20px;font-weight:600;
+  font-variant-numeric:tabular-nums;transition:border-radius var(--spring),background var(--ease),color var(--ease)}
+.ec .amt:first-child{border-radius:20px 6px 6px 20px}
+.ec .amt:last-child{border-radius:6px 20px 20px 6px}
+.ec .amt:hover:not(:disabled){border-radius:12px}
+.ec .amt[aria-pressed="true"]{background:var(--ink);color:var(--on-ink);border-radius:20px}
+.ec .amt:disabled{opacity:.6}
+.ec .quote{min-height:20px;padding:0 4px;font-size:14px;line-height:20px}
+.ec .quote:empty{display:none}
+.ec .quote b.num{font-size:16px}
+.ec .ack{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;background:var(--page);font-size:14px;line-height:20px;font-weight:500;cursor:pointer}
+.ec .ack input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--ink);cursor:pointer}
+.ec .go{height:48px;border-radius:24px;background:var(--ink);color:var(--on-ink);font-size:16px;line-height:20px;font-weight:600;letter-spacing:-.01em;transition:border-radius var(--spring),background var(--ease)}
+.ec .go:hover:not(:disabled){border-radius:14px}
+.ec .go:active:not(:disabled){transform:scale(.98)}
+.ec .go:disabled{background:var(--row-deep);color:var(--label)}
+.ec .buy-status{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:0 4px;font-size:14px;line-height:20px;font-weight:500}
+.ec .buy-status .ok{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:14px;background:var(--up);color:var(--on-up);font-weight:600}
+.ec .buy-status a{text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1.5px}
+.ec .buy-status.err{padding:10px 14px;border-radius:16px;background:var(--down);color:var(--on-down)}
+
 @keyframes ec-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.7);opacity:.35}}
 @media (prefers-reduced-motion:reduce){
   .ec .pulse{animation:none}
   .ec *{transition:none!important}
+  .ec .go:active:not(:disabled){transform:none}
 }
 `;

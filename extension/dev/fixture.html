@@ -17,8 +17,54 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
     set: async (o) => { const changes = {}; for (const k in o) { changes[k] = { newValue: o[k] }; store[k] = o[k]; } listeners.forEach(l => l(changes)); },
     onChanged: { addListener: (l) => listeners.push(l) },
   };
+  // Dev toggles: ?mockcheck=1 canned check results (offline), ?buyfail=1 every execute fails (=once: first only,
+  // =quote: quotes fail), ?nofunds=1 quotes with a taker get txError, ?quoteage=<ms> shortens the quote lifetime.
+  const q = new URLSearchParams(location.search);
+  if (q.get('quoteage')) window.EC_QUOTE_MAX_AGE_MS = Number(q.get('quoteage'));
+  const later = (ms, v) => new Promise(r => setTimeout(() => r(v), ms));
+  window.buyLog = [];
+  let failedOnce = false;
+  const FAIL = { error: 'Price moved more than your slippage allows. Try again.', code: 'slippage' };
+  const mockCheck = (msg) => {
+    const red = (msg.ca || '').startsWith('NV2R') || msg.symbol === 'Punch';
+    if (msg.symbol === 'PEPE' || msg.symbol === 'CONCENTRIC') return { kind: 'ambiguous', ticker: msg.symbol, since: msg.since,
+      resolution: { via: 'ticker', ticker: msg.symbol, candidates: 18, confident: false, alternatives: [{ ca: 'PepE111111111111111111111111111111111111111', name: 'Pepe', liquidityUsd: 120000 }] },
+      verdict: { level: 'unknown', headline: 'Several tokens use this ticker.', reasons: [] } };
+    const now = Math.floor(Date.now() / 1000), sym = red ? 'PUNCH' : (msg.symbol || 'TRUMP');
+    return { kind: 'check', token: { ca: msg.ca || '6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN', symbol: sym, name: red ? 'Punch' : 'Official Trump', image: null },
+      ...(msg.ca ? {} : { resolution: { via: 'ticker', ticker: msg.symbol, candidates: 1, confident: true } }),
+      since: msg.since, asOf: now, price: { atPost: 1, now: red ? 0.62 : 1.18, changePct: red ? -38 : 18 },
+      buyers: { count: red ? 214 : 88, underwater: red ? 171 : 12, underwaterPct: red ? 80 : 14 },
+      sellers: red ? [{ wallet: '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin', soldUsd: 48200, trades: 6, boughtBeforePost: true, avgBuyUsd: 1200, avgSellUsd: 9600, multiple: 8, realizedUsd: 40000, botLike: false }] : [],
+      earlySellUsd: red ? 48200 : 0, volume: { buyUsd: red ? 61000 : 22000, sellUsd: red ? 90000 : 9000 },
+      coverage: { trades: 1200, complete: true, botsExcluded: 3 },
+      safety: { mintAuthority: false, freezeAuthority: false, honeypot: false, devHoldingPct: 2.1, liquidityUsd: 310000, topPool: null },
+      verdict: red ? { level: 'red', headline: 'Early holders are selling into this post.', reasons: ['One wallet that held before the post sold $48.2k.'] }
+                   : { level: 'green', headline: 'No early holders selling since this post.', reasons: [] } };
+  };
+  const mockBuy = async (msg) => {
+    if (msg.type === 'buy:quote') {
+      await later(250);
+      if (q.get('buyfail') === 'quote') return { ok: false, body: FAIL };
+      const priceSol = 0.0000021, outUi = msg.sol / priceSol, nofunds = msg.taker && q.get('nofunds');
+      return { ok: true, body: { ca: msg.ca, symbol: msg.ca.startsWith('NV2R') ? 'PUNCH' : 'TRUMP', inLamports: String(Math.round(msg.sol * 1e9)), outAmount: String(Math.round(outUi * 1e6)),
+        outUi, decimals: 6, priceUsdJup: 0.00042, priceUsdMarket: 0.00041, overMarketPct: 2.4,
+        requestId: 'req-' + Math.random().toString(36).slice(2, 8), transaction: msg.taker && !nofunds ? 'AAAA' : null,
+        ...(nofunds ? { txError: 'Insufficient funds' } : {}), quotedAt: Date.now() } };
+    }
+    if (msg.type === 'buy:execute') {
+      await later(600);
+      const fail = q.get('buyfail') === '1' || (q.get('buyfail') === 'once' && !failedOnce);
+      if (fail) { failedOnce = true; return { ok: false, body: FAIL }; }
+      return { ok: true, body: { signature: '5fakeSigWz3d8qJ1vN9Kx2mPq7rT4uY6hB8cD0eF', status: 'Success' } };
+    }
+    if (msg.type === 'wallet:connect') return later(300, { ok: true, pubkey: '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU' });
+    if (msg.type === 'wallet:sign') return later(500, { ok: true, pubkey: '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU', signedTx: msg.tx });
+  };
   window.chrome = { storage: { session }, runtime: { lastError: null, sendMessage(msg, cb) {
     if (msg.type === 'select') { window.lastOpen = msg.open; session.set({ selection: msg.selection }); return; }
+    if (/^(buy|wallet):/.test(msg.type)) { buyLog.push(msg); mockBuy(msg).then(cb); return; }
+    if (q.get('mockcheck')) { later(400).then(() => cb({ ok: true, body: mockCheck(msg) })); return; }
     const who = msg.ca ? `ca=${msg.ca}` : `symbol=${msg.symbol}`;
     fetch(`${window.EC_API||'http://localhost:8787'}/check?${who}&since=${msg.since}`)
       .then(async r => cb({ ok: r.ok, body: await r.json() }))
