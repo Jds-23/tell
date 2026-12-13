@@ -1,5 +1,5 @@
 {
-  "name": "exit-check-extension",
+  "name": "tell-extension",
   "private": true,
   "type": "module",
   "scripts": {

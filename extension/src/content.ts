@@ -1,5 +1,6 @@
-// Content script for x.com: finds tweets with a Solana token (address or $TICKER), adds an Exit Check
+// Content script for x.com: finds tweets with a Solana token (address or $TICKER), adds a Tell
 // badge, prefetches the check when the tweet is on screen, and sends the selected post to the side panel.
+import { BRAND, LEVEL_COLORS, TOKENS } from "../../shared/brand.ts";
 import { LEVEL_LABEL } from "../../shared/panel.ts";
 import { NATIVE, NOT_CHECKABLE, tickerFromHref } from "../../shared/tickers.ts";
 import type { CheckResponse, Level } from "../../shared/types.ts";
@@ -71,16 +72,28 @@ function resolved(key: string) {
 }
 
 // ---- Badge ----
+// Solid round pill in the Tell style. Sits inline in tweet text on X's light or dark theme, so the base state is
+// ink with a faint white ring (visible on black), and level states use the brand chip colours. Keeps X's font
+// (font-family: inherit) because X's CSP may block extension fonts.
+const [RED_BG, RED_FG] = LEVEL_COLORS.red;
+const [YEL_BG, YEL_FG] = LEVEL_COLORS.yellow;
+const [GRN_BG, GRN_FG] = LEVEL_COLORS.green;
 const BADGE_CSS = `
-.ec-badge{display:inline-flex;align-items:center;gap:4px;margin:0 4px;padding:1px 7px;border-radius:999px;
-  border:1px solid #2f3336;background:#16181c;color:#e7e9ea;font:600 11px/16px -apple-system,BlinkMacSystemFont,sans-serif;
-  cursor:pointer;vertical-align:middle;user-select:none}
-.ec-badge:hover{border-color:#536471}
-.ec-dot{width:7px;height:7px;border-radius:50%;background:#8b8d98}
-.ec-badge[data-level=red] .ec-dot{background:#e5484d}.ec-badge[data-level=yellow] .ec-dot{background:#f5a524}
-.ec-badge[data-level=green] .ec-dot{background:#30a46c}
+.ec-badge{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;height:22px;margin:0 4px;padding:0 10px 0 8px;
+  border:0;border-radius:999px;background:${TOKENS.ink};color:${TOKENS.onInk};box-shadow:0 0 0 1px rgba(255,255,255,.18);
+  font-family:inherit;font-size:13px;font-weight:600;line-height:1;letter-spacing:0;white-space:nowrap;
+  cursor:pointer;vertical-align:middle;user-select:none;-webkit-tap-highlight-color:transparent;
+  transition:border-radius ${TOKENS.spring},scale ${TOKENS.spring}}
+.ec-badge:hover{border-radius:8px}
+.ec-badge:active{scale:.94}
+.ec-badge[data-level=red]{background:${RED_BG};color:${RED_FG}}
+.ec-badge[data-level=yellow]{background:${YEL_BG};color:${YEL_FG}}
+.ec-badge[data-level=green]{background:${GRN_BG};color:${GRN_FG}}
+.ec-dot{flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}
 .ec-badge[data-level=loading] .ec-dot{animation:ecp 1s infinite alternate}
-@keyframes ecp{from{opacity:.3}to{opacity:1}}`;
+@keyframes ecp{from{opacity:.3}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.ec-badge{transition:none}.ec-badge:active{scale:1}
+  .ec-badge[data-level=loading] .ec-dot{animation:none;opacity:.6}}`;
 const style = document.createElement("style");
 style.textContent = BADGE_CSS;
 document.head.appendChild(style);
@@ -92,7 +105,7 @@ function setBadge(badge: HTMLElement, state: State) {
     state.status === "loading"
       ? "Checking…"
       : state.status === "error"
-        ? "Exit Check"
+        ? BRAND.name
         : state.data.kind === "ambiguous"
           ? "Which token?"
           : LEVEL_LABEL[state.data.verdict.level];
@@ -199,15 +212,15 @@ function attach(article: HTMLElement) {
   const target: Target | null = ca ? { kind: "ca", value: ca } : ticker ? { kind: "symbol", value: ticker } : null;
   tracked.set(article, { since, badge: null, target });
   if (!target) return;
-  console.info("[Exit Check] token found", targetKey(target), "posted", new Date(since * 1000).toISOString());
+  console.info(`[${BRAND.name}] token found`, targetKey(target), "posted", new Date(since * 1000).toISOString());
   const key = `${targetKey(target)}|${since}`;
 
   const badge = document.createElement("span");
   badge.className = "ec-badge";
   badge.dataset.target = JSON.stringify(target);
   badge.dataset.since = String(since);
-  badge.innerHTML = `<span class="ec-dot"></span><span class="ec-label">Exit Check</span>`;
-  badge.title = "Exit Check: click to see who's selling since this post";
+  badge.innerHTML = `<span class="ec-dot"></span><span class="ec-label">${BRAND.name}</span>`;
+  badge.title = `${BRAND.name}: click to see who's selling since this post`;
   setBadge(badge, results.get(key) ?? { status: "loading" });
 
   const sel = { key, target, since, postUrl: postUrl(article) };
@@ -234,7 +247,7 @@ function scan(rootNode: ParentNode) {
   rootNode.querySelectorAll<HTMLElement>("article").forEach(attach);
 }
 
-console.info("[Exit Check] active, build", __BUILD__, "API:", __API__);
+console.info(`[${BRAND.name}] active, build`, __BUILD__, "API:", __API__);
 scan(document);
 new MutationObserver((muts) => {
   const touched = new Set<HTMLElement>();

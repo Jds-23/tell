@@ -1,15 +1,36 @@
 // Build: bun build.ts   (API base: EXIT_CHECK_API env, default local dev worker)
 import { cpSync, mkdirSync, rmSync, watch } from "node:fs";
+import { BRAND_VARS } from "../shared/brand.ts";
 
 const API = process.env.EXIT_CHECK_API ?? "http://localhost:8787";
 
+// Side panel page: the bundled font, the empty-state hero, the context strip, and the panel stretched to fit.
 const SIDEPANEL_CSS = `
-html,body{margin:0;background:#16181c;color:#eceef0;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-#context{padding:10px 14px;font-size:12px;color:#8b8d98;border-bottom:1px solid #2f3336}
-#context a{color:#1d9bf0;text-decoration:none}
-.ec{width:auto;border:0;border-radius:0;box-shadow:none}
-.empty{padding:20px 16px;color:#8b8d98}.empty h2{color:#eceef0;margin:0 0 6px;font-size:18px}
-.empty ol{padding-left:18px}.empty li{margin:6px 0}
+@font-face{font-family:'Google Sans Flex';src:url(fonts/GoogleSansFlex.woff2) format('woff2');font-weight:1 1000;font-stretch:25% 151%;font-style:normal;font-display:swap}
+:root{${BRAND_VARS};color-scheme:light}
+html,body{margin:0;background:var(--page);color:var(--ink);font:400 14px/20px var(--font);-webkit-font-smoothing:antialiased}
+#context{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:12px 12px 0;padding:8px 14px;border-radius:18px;background:var(--row);font-size:13px;line-height:18px;color:var(--ink)}
+#context:empty{display:none}
+#context b{font-weight:600}
+#context a{color:var(--ink);text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1.5px}
+#context a:hover{text-decoration-thickness:2.5px}
+.ec{width:auto;border-radius:0;box-shadow:none;padding:12px 12px 20px}
+.empty{padding:28px 16px 24px}
+.empty .mark{display:block;width:40px;height:40px;color:var(--ink)}
+.empty .mark svg{display:block;width:100%;height:100%}
+.empty .mark .spin{transform-origin:16px 16px;animation:tell-spin 26s linear infinite}
+.empty h1{margin:14px 0 0;font-size:64px;line-height:.96;font-weight:600;letter-spacing:-.03em;font-variation-settings:'ROND' 100}
+.empty .ask{margin:10px 0 0;font-size:22px;line-height:26px;font-weight:500;letter-spacing:-.01em;text-wrap:balance}
+.empty .over{display:block;margin:28px 4px 8px;font-size:12px;line-height:16px;font-weight:500;letter-spacing:.5px;color:var(--label)}
+.empty ol{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.empty li{display:flex;align-items:flex-start;gap:12px;padding:14px 16px 14px 12px;background:var(--row);border-radius:6px;font-size:14px;line-height:20px;transition:border-radius var(--spring)}
+.empty li:first-child{border-top-left-radius:24px;border-top-right-radius:24px}
+.empty li:last-child{border-bottom-left-radius:24px;border-bottom-right-radius:24px}
+.empty li:first-child:hover{border-top-left-radius:14px;border-top-right-radius:14px}
+.empty li:last-child:hover{border-bottom-left-radius:14px;border-bottom-right-radius:14px}
+.empty .rk{flex:none;display:grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--ink);color:var(--on-ink);font-size:12px;line-height:16px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:-2px}
+@keyframes tell-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.empty .mark .spin{animation:none}.empty li{transition:none}}
 `;
 
 async function build() {
