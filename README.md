@@ -34,7 +34,9 @@ pnpm run deploy
 ### Buy endpoints
 
 - `GET /buy/quote?ca=<mint>&sol=<amount>&taker=<wallet>` — Jupiter Swap v2 `/order` for SOL → token, plus "% over market" against CoinGecko's onchain price. Without `taker` you get a price but no transaction. If a transaction can't be built for the taker (e.g. not enough SOL), `txError` says why.
-- `POST /buy/execute` `{ requestId, signedTransaction }` — passes the signed transaction to Jupiter `/execute` and returns `{ signature, status }`.
+- `POST /buy/execute` `{ requestId, signedTransaction }` — passes the signed transaction to Jupiter `/execute` and returns `{ signature, status }`. Sells use it too.
+- `GET /sell/quote?ca=<mint>&amount=<raw token units>&taker=<wallet>` — Jupiter `/order` for token → SOL, with the SOL and USD you get.
+- `GET /prices?ca=<mint>,<mint>,…` — USD price of up to 30 tokens in one CoinGecko onchain call.
 
 No custody: the transaction is built for and signed by the user's wallet, and tokens land in it. The worker holds no keys or funds. No referral fee is taken.
 
@@ -49,6 +51,8 @@ EXIT_CHECK_API=https://<your-worker>.workers.dev bun build.ts   # default API: h
 Load `extension/dist` as an unpacked extension in `chrome://extensions`.
 
 Buying: click a pill on an X post, pick 0.05 or 0.1 SOL, or type any amount in the third button (starts at 0.001; 0.001–10 SOL), then **Buy**. On a red verdict the button reads **Buy anyway** and needs "I read who's selling" ticked.
+
+**My bags** (second tab) lists every token bought through Tell, kept in the browser (`chrome.storage.local`, per wallet): amount, price at buy, price now, profit, and what was already taken. Prices refresh every 30 s while the tab is open. Sell 25%, 50% or All; it is a Jupiter swap back to SOL, signed the same way as a buy. Amounts are what each buy quoted, so they can be off by the slippage; tokens sold outside Tell aren't seen, and Jupiter then says the wallet doesn't hold enough.
 
 Wallets only inject into web pages, not extension pages, so wallet steps happen on the Tell wallet page the worker serves at `/wallet`:
 
