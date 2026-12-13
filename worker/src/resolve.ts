@@ -15,8 +15,6 @@ export interface Decision {
   candidates: Candidate[]; // ranked
 }
 
-export const CONFIDENCE_RATIO = 5;
-
 const num = (s: unknown) => {
   const v = Number(s);
   return Number.isFinite(v) ? v : 0;
@@ -49,10 +47,9 @@ export function rankCandidates(search: any, ticker: string): Candidate[] {
   return [...byToken.values()].sort((a, b) => b.liquidityUsd - a.liquidityUsd || b.volume24hUsd - a.volume24hUsd);
 }
 
-/** Confident when there is one token, or the top one has >= 5x the liquidity of the next. */
+/** Confident only when exactly one token uses the ticker. With several, the user picks: no guessing. */
 export function decide(candidates: Candidate[]): Decision {
-  const [top, next] = candidates;
+  const [top] = candidates;
   if (!top) return { confident: false, top: null, candidates };
-  const confident = !next || top.liquidityUsd >= CONFIDENCE_RATIO * next.liquidityUsd;
-  return { confident, top, candidates };
+  return { confident: candidates.length === 1, top, candidates };
 }
