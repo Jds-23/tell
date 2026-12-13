@@ -21,6 +21,7 @@ const EMPTY = `<div class="empty">
 </div>`;
 
 function render(sel: Selection | undefined) {
+  shown = sel;
   if (!sel) {
     context.innerHTML = "";
     root.innerHTML = EMPTY;
@@ -42,6 +43,28 @@ function render(sel: Selection | undefined) {
         : renderLoading();
   syncBuy(sel);
 }
+
+let shown: Selection | undefined;
+
+/** A token tapped in the "Which one?" list: check it by address for the same post. */
+function pick(ca: string) {
+  if (!shown) return;
+  const target = { kind: "ca" as const, value: ca };
+  const base = { key: `ca:${ca}|${shown.since}`, target, since: shown.since, postUrl: shown.postUrl };
+  chrome.storage.session.set({ selection: { ...base, state: { status: "loading" } } satisfies Selection });
+  chrome.runtime.sendMessage({ type: "check", ca, since: shown.since }, (res: { ok: boolean; body: any } | undefined) => {
+    const state: Selection["state"] =
+      res?.ok && res.body?.verdict
+        ? { status: "ok", data: res.body }
+        : { status: "error", msg: res?.body?.error ?? chrome.runtime.lastError?.message ?? "Something went wrong." };
+    if (shown?.key === base.key) chrome.storage.session.set({ selection: { ...base, state } satisfies Selection });
+  });
+}
+
+root.addEventListener("click", (ev) => {
+  const b = (ev.target as HTMLElement).closest<HTMLElement>("[data-pick-ca]");
+  if (b?.dataset.pickCa) pick(b.dataset.pickCa);
+});
 
 chrome.storage.session.get("selection").then(({ selection }) => render(selection as Selection | undefined));
 chrome.storage.session.onChanged.addListener((changes) => {
