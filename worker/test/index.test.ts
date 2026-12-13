@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vite-plus/test";
+import { analyze, sellImpactPct, type AnalyzeInput, type RawTrade } from "../src/analyze.ts";
+
+const CA = "Tok1111111111111111111111111111111111111pump";
+const SOL = "So11111111111111111111111111111111111111112";
+
+function buy(wallet: string, usd: number, price: number, ts = "2026-12-13T06:00:00Z"): RawTrade {
+  return {
+    tx_from_address: wallet,
+    kind: "buy",
+    block_timestamp: ts,
+    from_token_address: SOL,
+    to_token_address: CA,
+    from_token_amount: "1",
+    to_token_amount: String(usd / price),
+    price_from_in_usd: "100",
+    price_to_in_usd: String(price),
+    volume_in_usd: String(usd),
+  };
+}
+
+function sell(wallet: string, usd: number, price: number, ts = "2026-12-13T06:05:00Z"): RawTrade {
+  return {
+    tx_from_address: wallet,
+    kind: "sell",
+    block_timestamp: ts,
+    from_token_address: CA,
+    to_token_address: SOL,
+    from_token_amount: String(usd / price),
+    to_token_amount: "1",
+    price_from_in_usd: String(price),
+    price_to_in_usd: "100",
+    volume_in_usd: String(usd),
+  };
+}
+
+function input(trades: RawTrade[], over: Partial<AnalyzeInput> = {}): AnalyzeInput {
+  return {
+    ca: CA,
+    since: 1797141600,
+    asOf: 1797145200,
+    token: { symbol: "TOK", name: "Tok", image: null, priceUsd: 1 },
+    info: { mintAuthority: false, freezeAuthority: false, honeypot: false, devHoldingPct: 0 },
+    topPool: { address: "pool", liquidityUsd: 1_000_000 },
+    candleAtPost: null,
+    trades,
+    complete: true,
+    traders: new Map(),
+    ...over,
+  };
+}
+
+describe("analyze", () => {
+  it("counts post-buyers whose average entry is above today's price as underwater", () => {
+    const trades = [
+      ...Array.from({ length: 7 }, (_, k) => buy(`loser${k}`, 100, 2)), // entry 2 > now 1
+      ...Array.from({ length: 3 }, (_, k) => buy(`winner${k}`, 100, 0.5)), // entry 0.5 < now 1
+      ...Array.from({ length: 10 }, (_, k) => buy(`filler${k}`, 10, 0.9)),
+    ];
+    const r = analyze(input(trades));
+    expect(r.buyers.count).toBe(20);
+    expect(r.buyers.underwater).toBe(7);
+    expect(r.buyers.underwaterPct).toBe(35);
+  });
+
+  it("excludes bot-like wallets from buyers and lists them last among sellers", () => {
+    const bot = Array.from({ length: 20 }, () => sell("bot", 1000, 1));
+    const r = analyze(input([...bot, sell("human", 50, 1), buy("b", 10, 2)]));
+    expect(r.coverage.botsExcluded).toBe(1);
+    expect(r.sellers[0].wallet).toBe("human");
+    expect(r.sellers.at(-1)?.botLike).toBe(true);
+  });
+
+  it("flags early holders dumping into post buyers as red", () => {
+    const trades = [
+      ...Array.from({ length: 10 }, (_, k) => buy(`b${k}`, 100, 1)),
+      sell("early", 5000, 1), // no buys in window -> held before the post
+      ...Array.from({ length: 10 }, (_, k) => sell(`s${k}`, 1, 1)),
+    ];
+    const r = analyze(input(trades));
+    expect(r.earlySellUsd).toBe(5010); // "early" + ten $1 sellers with no buys in window
+    expect(r.verdict.level).toBe("red");
+    expect(r.verdict.headline).toContain("before this post");
+  });
+
+  it("only counts sellers as early when their entry is verified or coverage is complete", () => {
+    const trades = [sell("unknown", 900, 1), sell("cheap", 500, 1), sell("pricey", 400, 1)];
+    const traders = new Map([
+      ["cheap", { avgBuyUsd: 0.2, avgSellUsd: 1, realizedUsd: 400 }],
+      ["pricey", { avgBuyUsd: 5, avgSellUsd: 1, realizedUsd: -1600 }],
+    ]);
+    const r = analyze(input(trades, { traders, complete: false, candleAtPost: 1 }));
+    expect(r.earlySellUsd).toBe(500);
+  });
+
+  it("uses lifetime trader stats for the seller multiple", () => {
+    const traders = new Map([["early", { avgBuyUsd: 0.1, avgSellUsd: 3, realizedUsd: 9000 }]]);
+    const r = analyze(input([sell("early", 500, 1)], { traders }));
+    expect(r.sellers[0].multiple).toBeCloseTo(30);
+  });
+
+  it("says almost everyone instead of 10 in 10", () => {
+    const trades = Array.from({ length: 20 }, (_, k) => buy(`l${k}`, 100, 3));
+    const r = analyze(input(trades));
+    expect(r.verdict.headline).toBe("Almost everyone who bought since this post is losing money.");
+  });
+
+  it("says too early to tell when there are few trades", () => {
+    const r = analyze(input([buy("a", 10, 1)]));
+    expect(r.verdict.level).toBe("unknown");
+  });
+
+  it("red-flags mint authority regardless of trade count", () => {
+    const r = analyze(input([], { info: { mintAuthority: true, freezeAuthority: false, honeypot: false, devHoldingPct: 0 } }));
+    expect(r.verdict.level).toBe("red");
+  });
+
+  it("falls back to the earliest trade price when there is no candle", () => {
+    const r = analyze(input([buy("a", 10, 4, "2026-12-13T06:10:00Z"), buy("b", 10, 2, "2026-12-13T06:01:00Z")]));
+    expect(r.price.atPost).toBe(2);
+    expect(r.price.changePct).toBe(-50);
+  });
+});
+
+describe("sellImpactPct", () => {
+  it("matches constant-product impact", () => {
+    // $10k pool -> $5k per side; selling $500 -> 500/5500 = 9.09%
+    expect(sellImpactPct(500, 10_000)).toBeCloseTo(9.09, 1);
+  });
+});

@@ -1,0 +1,14 @@
+{
+  "name": "tell-extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build.ts",
+    "watch": "bun build.ts --watch"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@types/chrome": "^0.3.10",
+    "typescript": "^5.9.3"
+  }
+}
