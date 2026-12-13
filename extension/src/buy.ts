@@ -46,6 +46,13 @@ async function buyCall<T>(msg: BuyMsg): Promise<T> {
   return res.body as T;
 }
 
+/** Remember the connected wallet (null: none). The panel and other panels follow via storage. */
+function setWallet(pubkey: string | null) {
+  wallet = pubkey;
+  if (pubkey) chrome.storage.session.set({ wallet: pubkey });
+  else chrome.storage.session.remove("wallet");
+}
+
 async function walletCall(msg: WalletMsg): Promise<WalletReply & { ok: true }> {
   const res = await send<WalletReply>(msg);
   if (!res.ok) throw new Error(res.error || "Wallet error");
@@ -67,7 +74,8 @@ function paint() {
 
 function focusKey(el: HTMLElement): string | null {
   if (el.dataset.buySol) return `[data-buy-sol="${el.dataset.buySol}"]`;
-  for (const k of ["data-buy-connect", "data-buy-go", "data-buy-ack"]) if (el.hasAttribute(k)) return `[${k}]`;
+  if (el.dataset.buyWallet) return `[data-buy-wallet="${CSS.escape(el.dataset.buyWallet)}"]`;
+  for (const k of ["data-buy-connect", "data-buy-switch", "data-buy-go", "data-buy-ack"]) if (el.hasAttribute(k)) return `[${k}]`;
   return null;
 }
 
@@ -102,8 +110,7 @@ async function pick(key: string, sol: number) {
 async function connect(): Promise<string> {
   const { pubkey } = await walletCall({ type: "wallet:connect" });
   if (!pubkey) throw new Error("Wallet did not share an address");
-  wallet = pubkey;
-  chrome.storage.session.set({ wallet: pubkey });
+  setWallet(pubkey);
   return pubkey;
 }
 
@@ -137,12 +144,57 @@ async function onBuy(key: string) {
       throw new Error("No transaction in the quote. Try again.");
     }
     update(key, { phase: "signing", error: null });
-    const { signedTx } = await walletCall({ type: "wallet:sign", tx: q.transaction });
+    let reply = await send<WalletReply>({ type: "wallet:sign", tx: q.transaction, taker });
+    if (!reply.ok && reply.code === "account_changed" && reply.pubkey) {
+      // The wallet moved to another account since we quoted: quote for that account and sign again.
+      setWallet(reply.pubkey);
+      taker = reply.pubkey;
+      q = await quote(key, s.sol, taker);
+      if (!q) return;
+      if (!q.transaction) {
+        if (q.txError) return update(key, { phase: "idle" });
+        throw new Error("No transaction in the quote. Try again.");
+      }
+      update(key, { phase: "signing", error: null });
+      reply = await send<WalletReply>({ type: "wallet:sign", tx: q.transaction, taker });
+    }
+    if (!reply.ok) throw new Error(reply.error || "Wallet error");
+    const signedTx = reply.signedTx;
     if (!signedTx) throw new Error("Wallet did not sign the transaction");
     update(key, { phase: "sending" });
     const res = await buyCall<BuyExecuteRes>({ type: "buy:execute", requestId: q.requestId, signedTransaction: signedTx });
     if (res.status !== "Success") throw new Error("The transaction failed on chain. Nothing was bought.");
     update(key, { phase: "done", signature: res.signature, quote: null, quoteTaker: null });
+  } catch (e) {
+    update(key, { phase: "error", error: (e as Error).message });
+  }
+}
+
+/** Switch wallet: pick among installed wallets, or reconnect the only one (choose the account in it). */
+async function onSwitch(key: string) {
+  const s = states.get(key)!;
+  if (s.walletChoices) return update(key, { walletChoices: null });
+  update(key, { error: null, phase: s.phase === "error" ? "idle" : s.phase });
+  try {
+    const { wallets = [] } = await walletCall({ type: "wallet:list" });
+    if (wallets.length > 1) update(key, { walletChoices: wallets });
+    else await switchTo(key, wallets[0]);
+  } catch (e) {
+    update(key, { phase: "error", error: (e as Error).message });
+  }
+}
+
+async function switchTo(key: string, name: string | undefined) {
+  const s = states.get(key)!;
+  update(key, { walletChoices: null, phase: "connecting", error: null, quote: null, quoteTaker: null, signature: null });
+  try {
+    await walletCall({ type: "wallet:disconnect" }).catch(() => {});
+    setWallet(null);
+    const { pubkey } = await walletCall({ type: "wallet:connect", ...(name ? { name } : {}) });
+    if (!pubkey) throw new Error("Wallet did not share an address");
+    setWallet(pubkey);
+    if (s.sol != null) await pick(key, s.sol);
+    else update(key, { phase: "idle" });
   } catch (e) {
     update(key, { phase: "error", error: (e as Error).message });
   }
@@ -163,14 +215,22 @@ export function initBuy(el: HTMLElement) {
     if (!changes.wallet) return;
     wallet = (changes.wallet.newValue as string | undefined) || null;
     paint();
+    // Account switched in the wallet: the shown quote was built for another account, so refresh it.
+    const s = current ? states.get(current) : undefined;
+    if (current && s && s.quoteTaker && s.quoteTaker !== wallet && s.sol != null && s.phase === "idle") pick(current, s.sol);
   });
   root.addEventListener("click", (ev) => {
-    const t = (ev.target as HTMLElement).closest<HTMLElement>("[data-buy-sol],[data-buy-connect],[data-buy-go]");
+    const t = (ev.target as HTMLElement).closest<HTMLElement>(
+      "[data-buy-sol],[data-buy-connect],[data-buy-go],[data-buy-switch],[data-buy-wallet],[data-buy-wallet-cancel]",
+    );
     const key = current;
     if (!t || !key || !root.contains(t) || (t as HTMLButtonElement).disabled) return;
     if (t.dataset.buySol) pick(key, Number(t.dataset.buySol));
     else if (t.hasAttribute("data-buy-connect")) onConnect(key);
     else if (t.hasAttribute("data-buy-go")) onBuy(key);
+    else if (t.hasAttribute("data-buy-switch")) onSwitch(key);
+    else if (t.dataset.buyWallet) switchTo(key, t.dataset.buyWallet);
+    else if (t.hasAttribute("data-buy-wallet-cancel")) update(key, { walletChoices: null });
   });
   root.addEventListener("change", (ev) => {
     const t = ev.target as HTMLInputElement;
@@ -200,6 +260,7 @@ export function syncBuy(sel: Selection | undefined) {
       quote: null,
       quoteTaker: null,
       pubkey: null,
+      walletChoices: null,
       ack: false,
       signature: null,
       error: null,
