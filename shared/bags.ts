@@ -11,6 +11,14 @@ export function sellAmount(amountRaw: string, pct: number): string {
   return ((BigInt(amountRaw) * BigInt(Math.round(pct * 100))) / 10000n).toString();
 }
 
+/** Below this a holding counts as dust, hidden while "Hide balances under $0.01" is on. */
+export const DUST_USD = 0.01;
+
+/** Dust: worth less than DUST_USD, or no price at all (mostly spam airdrops). */
+export function isDust(h: Holding): boolean {
+  return h.valueUsd == null || h.valueUsd < DUST_USD;
+}
+
 /** Unrealised profit in percent of what the tokens still held cost. Null without an entry price. */
 export function pnlPct(h: Holding): number | null {
   if (h.unrealizedUsd == null || h.avgBuyUsd == null) return null;

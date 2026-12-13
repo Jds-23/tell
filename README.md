@@ -52,7 +52,7 @@ Load `extension/dist` as an unpacked extension in `chrome://extensions`.
 
 Buying: click a pill on an X post, pick 0.05 or 0.1 SOL, or type any amount in the third button (starts at 0.001; 0.001–10 SOL), then **Buy**. On a red verdict the button reads **Buy anyway** and needs "I read who's selling" ticked.
 
-**My bags** (second tab) shows what the connected wallet holds, from CoinGecko (`/holdings`): every token, bought through Tell or anywhere else, with amount, average buy price, price now, worth, profit, and profit already taken. It re-reads every 30 s while the tab is open, and a few seconds after a trade (CoinGecko can take a moment to see one). Tokens with no buys on record (received by transfer or airdrop) show no profit. Sell 25%, 50% or All; it is a Jupiter swap back to SOL, signed the same way as a buy.
+**My bags** (second tab) shows what the connected wallet holds, from CoinGecko (`/holdings`): every token, bought through Tell or anywhere else, with amount, average buy price, price now, worth, profit, and profit already taken. It re-reads every 30 s while the tab is open, and a few seconds after a trade (CoinGecko can take a moment to see one). Tokens with no buys on record (received by transfer or airdrop) show no profit. **Hide balances under $0.01** (on by default, remembered) hides dust and tokens with no price, which are mostly spam airdrops. Sell 25%, 50% or All; it is a Jupiter swap back to SOL, signed the same way as a buy.
 
 Wallets only inject into web pages, not extension pages, so wallet steps happen on the Tell wallet page the worker serves at `/wallet`:
 

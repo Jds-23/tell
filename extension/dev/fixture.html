@@ -87,6 +87,8 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
       if (!fixtureHoldings) fixtureHoldings = [
         { ca: 'NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump', symbol: 'PUNCH', name: 'Punch', decimals: 6, amountRaw: '23809523810', priceUsd: 0.00056, valueUsd: 13.33, avgBuyUsd: 0.00042, unrealizedUsd: 3.33, realizedUsd: 0 },
         { ca: '4CxjZyMNoF1p6eXHXHv1TWpS2X47CuUmLwtGe18spump', symbol: 'mihao', name: 'ni hao cat', decimals: 6, amountRaw: '17316994', priceUsd: 0.00322, valueUsd: 0.0558, avgBuyUsd: 0.00334, unrealizedUsd: -0.002, realizedUsd: 0 },
+        { ca: 'DusT1111111111111111111111111111111111pump', symbol: 'DUST', name: 'Dust', decimals: 6, amountRaw: '1200', priceUsd: 0.000002, valueUsd: 0.0000024, avgBuyUsd: 0.0001, unrealizedUsd: -0.0001, realizedUsd: 0 },
+        { ca: 'SpaM1111111111111111111111111111111111pump', symbol: 'FREEAIRDROP', name: 'Claim at scam.xyz', decimals: 6, amountRaw: '1000000000', priceUsd: null, valueUsd: null, avgBuyUsd: null, unrealizedUsd: null, realizedUsd: null },
         { ca: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', symbol: 'USDT', name: 'USDT', decimals: 6, amountRaw: '357425', priceUsd: 1, valueUsd: 0.357, avgBuyUsd: null, unrealizedUsd: null, realizedUsd: null },
       ];
       const holdings = fixtureHoldings.map(h => pnl ? h : { ...h, avgBuyUsd: null, unrealizedUsd: null, realizedUsd: null });

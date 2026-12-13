@@ -2,7 +2,7 @@
 import { BRAND, BRAND_VARS, LEVEL_COLORS, MARK_SVG } from "./brand.ts";
 import { BUY_MAX_SOL, BUY_MIN_SOL, BUY_PRESETS_SOL, parseSol } from "./types.ts";
 import type { AmbiguousResult, BuyQuote, CheckResult, Holding, Level, Resolution, Seller, SellQuote } from "./types.ts";
-import { pnlPct, totals, uiAmount } from "./bags.ts";
+import { DUST_USD, isDust, pnlPct, totals, uiAmount } from "./bags.ts";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -253,7 +253,15 @@ export type BagsView =
   | { status: "no-wallet"; connecting: boolean; error: string | null }
   | { status: "loading"; wallet: string }
   | { status: "error"; wallet: string; error: string }
-  | { status: "ok"; wallet: string; rows: BagRow[]; sol: { raw: string; usd: number | null } | null; pnl: boolean; asOf: number };
+  | {
+      status: "ok";
+      wallet: string;
+      rows: BagRow[];
+      sol: { raw: string; usd: number | null } | null;
+      pnl: boolean;
+      asOf: number;
+      hideDust: boolean; // "Hide balances under $0.01", on by default
+    };
 
 const price = (v: number | null) => (v == null ? "–" : `$${compact(v)}`);
 const signedUsd = (v: number) => `${v < 0 ? "−" : "+"}$${compact(Math.abs(v))}`;
@@ -332,12 +340,25 @@ export function renderBags(v: BagsView): string {
     <div><span class="k">Worth now${v.sol ? ` · plus ${compact(uiAmount(v.sol.raw, 9))} SOL` : ""}</span><span class="v num">$${compact(t.valueUsd)}</span></div>
     <div><span class="k">Profit</span><span class="v num"${t.pct != null ? ` data-dir="${t.pct >= 0 ? "up" : "down"}"` : ""}>${t.pct != null ? pct(t.pct) : "–"}</span></div>
   </div>`;
-  const body = v.rows.length
-    ? v.rows.map((r) => bagCard(r, v.pnl)).join("")
-    : `<section class="verdict"><p>${short(v.wallet)} holds no tokens besides SOL.</p></section>`;
+  // A card being sold, or just sold, stays on screen whatever its value.
+  const busy = (r: BagRow) => r.soldOut || r.pct != null || r.phase !== "idle";
+  const shown = v.hideDust ? v.rows.filter((r) => busy(r) || !isDust(r.h)) : v.rows;
+  const hidden = v.rows.length - shown.length;
+  const dustCount = v.rows.filter((r) => !r.soldOut && isDust(r.h)).length;
+  const toggle = dustCount
+    ? `<button type="button" class="dust" role="switch" aria-checked="${v.hideDust}" data-bags-dust>
+    <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+    <span>Hide balances under $${DUST_USD}${v.hideDust && hidden ? ` <span class="s">(${hidden} hidden)</span>` : ""}</span></button>`
+    : "";
+  const body = !v.rows.length
+    ? `<section class="verdict"><p>${short(v.wallet)} holds no tokens besides SOL.</p></section>`
+    : shown.length
+      ? shown.map((r) => bagCard(r, v.pnl)).join("")
+      : `<section class="verdict"><p>Every token here is worth under $${DUST_USD}. Turn the switch off to see them.</p></section>`;
   const time = new Date(v.asOf).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return `<div class="ec bags"><header>${BRAND_SLOT}</header>
   ${head}
+  ${toggle}
   ${body}
   <p class="note">Holdings, prices and profit for ${short(v.wallet)} from CoinGecko, ${time}.${v.pnl ? "" : " Profit is missing: CoinGecko's wallet PnL didn't answer."} Changes can take a minute to show.</p>
 </div>`;
@@ -489,6 +510,14 @@ ${LEVEL_CSS}
 .ec .buy-status .ok{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:14px;background:var(--up);color:var(--on-up);font-weight:600}
 .ec .buy-status a{text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1.5px}
 .ec .bag dl{margin:0 4px}
+.ec .dust{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:10px 14px;border:0;border-radius:16px;background:var(--row);color:var(--ink);
+  font:500 14px/20px var(--font);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ec .dust:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.ec .dust .s{color:var(--label);font-size:13px}
+.ec .dust .track{flex:none;position:relative;width:36px;height:20px;border-radius:10px;background:var(--row-deep);transition:background var(--ease)}
+.ec .dust .thumb{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--page);box-shadow:0 1px 2px rgb(17 17 17 / .25);transition:transform var(--spring)}
+.ec .dust[aria-checked="true"] .track{background:var(--ink)}
+.ec .dust[aria-checked="true"] .thumb{transform:translateX(16px)}
 .ec .bag .buy-head .v.num{height:28px;font-size:16px}
 .ec .bag .s{padding:0 4px}
 .ec .buy-status.err{padding:10px 14px;border-radius:16px;background:var(--down);color:var(--on-down)}

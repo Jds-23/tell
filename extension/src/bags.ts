@@ -27,6 +27,7 @@ let loading = false;
 let connecting = false;
 let connectError: string | null = null;
 let visible = false;
+let hideDust = true; // "Hide balances under $0.01": on by default, remembered in storage.local
 let timer: ReturnType<typeof setInterval> | undefined;
 let loadSeq = 0;
 const sells = new Map<string, Sell>(); // by token address
@@ -63,7 +64,7 @@ function view(): BagsView {
   if (!data) return loadError ? { status: "error", wallet, error: loadError } : { status: "loading", wallet };
   const rows: BagRow[] = data.holdings.filter((h) => !soldOut.has(h.ca)).map((h) => ({ h, ...sellOf(h.ca) }));
   for (const [ca, h] of soldOut) rows.push({ h, ...sellOf(ca), pct: null, soldOut: true });
-  return { status: "ok", wallet, rows, sol: data.sol, pnl: data.pnl, asOf: data.asOf };
+  return { status: "ok", wallet, rows, sol: data.sol, pnl: data.pnl, asOf: data.asOf, hideDust };
 }
 
 function paint() {
@@ -169,13 +170,22 @@ async function onSell(ca: string) {
 export function initBags(el: HTMLElement) {
   root = el;
   chrome.storage.session.get("wallet").then(({ wallet: w }) => setWallet(typeof w === "string" && w ? w : null));
+  chrome.storage.local.get("hideDust").then(({ hideDust: h }) => {
+    hideDust = h !== false;
+    paint();
+  });
   chrome.storage.session.onChanged.addListener((changes) => {
     if (changes.wallet) setWallet((changes.wallet.newValue as string | undefined) || null);
   });
   root.addEventListener("click", (ev) => {
-    const t = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-sell-pct],[data-sell-go],[data-bags-connect],[data-bags-retry]");
+    const t = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-sell-pct],[data-sell-go],[data-bags-connect],[data-bags-retry],[data-bags-dust]");
     if (!t || t.disabled) return;
-    if (t.hasAttribute("data-bags-connect")) connect();
+    if (t.hasAttribute("data-bags-dust")) {
+      hideDust = !hideDust;
+      chrome.storage.local.set({ hideDust });
+      paint();
+      root.querySelector<HTMLElement>("[data-bags-dust]")?.focus(); // keep focus on the switch across the repaint
+    } else if (t.hasAttribute("data-bags-connect")) connect();
     else if (t.hasAttribute("data-bags-retry")) {
       loadError = null;
       paint();

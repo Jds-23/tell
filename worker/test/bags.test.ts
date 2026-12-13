@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { pnlPct, sellAmount, totals } from "../../shared/bags.ts";
+import { isDust, pnlPct, sellAmount, totals } from "../../shared/bags.ts";
 import type { Holding } from "../../shared/types.ts";
 
 const h = (over: Partial<Holding> = {}): Holding => ({
@@ -40,5 +40,12 @@ describe("bags helpers", () => {
     expect(t.unrealizedUsd).toBeCloseTo(0.1, 9);
     expect(t.pct).toBeCloseTo(50, 9);
     expect(totals([h({ avgBuyUsd: null, unrealizedUsd: null })])).toEqual({ valueUsd: 0.3, unrealizedUsd: null, pct: null });
+  });
+
+  it("dust is worth under $0.01 or has no price", () => {
+    expect(isDust(h({ valueUsd: 0.0099 }))).toBe(true);
+    expect(isDust(h({ valueUsd: null }))).toBe(true);
+    expect(isDust(h({ valueUsd: 0.01 }))).toBe(false);
+    expect(isDust(h({ valueUsd: 0.0558 }))).toBe(false); // $mihao in the test wallet stays visible
   });
 });
