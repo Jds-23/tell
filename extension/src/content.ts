@@ -146,16 +146,37 @@ function tweetHaystack(article: HTMLElement, textEl: HTMLElement): string {
   return parts.join(" ");
 }
 
+/** Post time from the tweet's snowflake ID (works when X renders no <time> element). */
+export function tweetTimeFromId(id: string): number {
+  return Math.floor(Number((BigInt(id) >> 22n) + 1288834974657n) / 1000);
+}
+
+/** The tweet's text box: old X markup (data-testid) or new markup (div[dir=auto][lang]). */
+function findTextEl(article: HTMLElement): HTMLElement | null {
+  return (
+    article.querySelector<HTMLElement>('[data-testid="tweetText"]') ??
+    article.querySelector<HTMLElement>('div[dir="auto"][lang]')
+  );
+}
+
+function postTime(article: HTMLElement): number | null {
+  for (const a of article.querySelectorAll<HTMLAnchorElement>('a[href*="/status/"]')) {
+    const m = a.getAttribute("href")!.match(/\/status\/(\d{15,20})/);
+    if (m) return tweetTimeFromId(m[1]);
+  }
+  const dt = article.querySelector("time")?.getAttribute("datetime");
+  return dt ? Math.floor(Date.parse(dt) / 1000) : null;
+}
+
 function attach(article: HTMLElement) {
   if (article.dataset[SEEN]) return;
-  const textEl = article.querySelector<HTMLElement>('[data-testid="tweetText"]');
-  const time = article.querySelector("time")?.getAttribute("datetime");
-  if (!textEl || !time) return; // not rendered yet; a later mutation will retry
+  const textEl = findTextEl(article);
+  const since = postTime(article);
+  if (!textEl || !since) return; // not rendered yet; a later mutation will retry
   article.dataset[SEEN] = "1";
   const ca = findTokenAddress(tweetHaystack(article, textEl));
   if (!ca) return;
-  console.info("[Exit Check] token found", ca, "posted", time);
-  const since = Math.floor(Date.parse(time) / 1000);
+  console.info("[Exit Check] token found", ca, "posted", new Date(since * 1000).toISOString());
 
   const badge = document.createElement("span");
   badge.className = "ec-badge";
@@ -195,7 +216,7 @@ function attach(article: HTMLElement) {
 }
 
 function scan(rootNode: ParentNode) {
-  rootNode.querySelectorAll<HTMLElement>('article[data-testid="tweet"]').forEach(attach);
+  rootNode.querySelectorAll<HTMLElement>("article").forEach(attach);
 }
 
 console.info("[Exit Check] active, API:", __API__);
@@ -204,7 +225,7 @@ new MutationObserver((muts) => {
   for (const m of muts)
     for (const n of m.addedNodes) {
       if (!(n instanceof HTMLElement)) continue;
-      const inside = n.closest<HTMLElement>('article[data-testid="tweet"]');
+      const inside = n.closest<HTMLElement>("article");
       if (inside) attach(inside);
       else scan(n);
     }
