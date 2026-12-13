@@ -1,7 +1,7 @@
 // Side panel: shows the post selected on x.com (stored by the background in storage.session).
 import { BRAND, MARK_SVG } from "../../shared/brand.ts";
 import { renderAmbiguous, renderError, renderLoading, renderPanel } from "../../shared/panel.ts";
-import { initBags, onBagCount, showBags } from "./bags.ts";
+import { initBags, showBags } from "./bags.ts";
 import { BUY_SLOT, initBuy, syncBuy } from "./buy.ts";
 import type { Selection } from "./messages.ts";
 
@@ -13,8 +13,6 @@ initBuy(root);
 const bagsEl = document.getElementById("bags")!;
 const tabs = document.getElementById("tabs")!;
 initBags(bagsEl);
-const bagsTab = tabs.querySelector<HTMLButtonElement>('[data-tab="bags"]')!;
-onBagCount((n) => (bagsTab.textContent = n ? `My bags (${n})` : "My bags"));
 
 function showTab(tab: "check" | "bags") {
   for (const b of tabs.querySelectorAll<HTMLButtonElement>("[data-tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
