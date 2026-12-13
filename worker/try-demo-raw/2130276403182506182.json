@@ -1,0 +1,56 @@
+{
+  "__typename": "Tweet",
+  "favorite_count": 14,
+  "lang": "en",
+  "created_at": "2026-12-08T12:20:47.000Z",
+  "display_text_range": [
+    0,
+    62
+  ],
+  "entities": {
+    "symbols": [
+      {
+        "indices": [
+          36,
+          45
+        ],
+        "text": "Fartcoin"
+      }
+    ]
+  },
+  "id_str": "2130276403182506182",
+  "text": "A BONK whale just bought $30.48K of $Fartcoin at $61.02M MC 🐳",
+  "user": {
+    "id_str": "1854960382097735681",
+    "name": "Whale Watch by Moby",
+    "screen_name": "whalewatchalert",
+    "is_blue_verified": true,
+    "profile_image_shape": "Circle",
+    "verified": false,
+    "profile_image_url_https": "https://pbs.twimg.com/profile_images/1897776430341083140/aY2MwRYH_normal.jpg",
+    "highlighted_label": {
+      "badge": {
+        "url": "https://pbs.twimg.com/profile_images/1990868425460117504/lkh53JhB_bigger.jpg"
+      },
+      "description": "Moby",
+      "url": {
+        "url": "https://twitter.com/mobyagent",
+        "url_type": "DeepLink"
+      },
+      "user_label_display_type": "Badge",
+      "user_label_type": "BusinessLabel"
+    }
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "2130276403182506182"
+    ],
+    "editable_until_msecs": "1796736047000",
+    "edits_remaining": "5",
+    "is_edit_eligible": true
+  },
+  "conversation_count": 0,
+  "news_action_type": "conversation",
+  "isEdited": false,
+  "isStaleEdit": false
+}

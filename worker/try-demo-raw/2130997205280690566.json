@@ -1,0 +1,175 @@
+{
+  "__typename": "Tweet",
+  "favorite_count": 23,
+  "lang": "en",
+  "possibly_sensitive": false,
+  "created_at": "2026-12-10T12:05:00.000Z",
+  "display_text_range": [
+    0,
+    269
+  ],
+  "entities": {
+    "media": [
+      {
+        "display_url": "pic.x.com/RNgbrh8jH4",
+        "expanded_url": "https://x.com/gandreou007/status/2130997205280690566/photo/1",
+        "indices": [
+          270,
+          293
+        ],
+        "url": "https://t.co/RNgbrh8jH4"
+      }
+    ],
+    "symbols": [
+      {
+        "indices": [
+          64,
+          69
+        ],
+        "text": "PYTH"
+      }
+    ]
+  },
+  "id_str": "2130997205280690566",
+  "text": "Dollar index perps are now live on Arbitrum, with prices fed by $PYTH.\n\nYou can now bet on the strength of the US dollar itself, onchain, 24/7, without a forex broker.\n\nWhen crypto starts trading the dollar, is DeFi still a 'crypto' market or just a better Wall Street? https://t.co/RNgbrh8jH4",
+  "user": {
+    "id_str": "4113584205",
+    "name": "Giannis Andreou",
+    "screen_name": "gandreou007",
+    "is_blue_verified": true,
+    "profile_image_shape": "Circle",
+    "verified": false,
+    "profile_image_url_https": "https://pbs.twimg.com/profile_images/2129369604904349696/DDiEhAj__normal.png"
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "2130997205280690566"
+    ],
+    "editable_until_msecs": "1796907900000",
+    "edits_remaining": "5",
+    "is_edit_eligible": true
+  },
+  "mediaDetails": [
+    {
+      "display_url": "pic.x.com/RNgbrh8jH4",
+      "expanded_url": "https://x.com/gandreou007/status/2130997205280690566/photo/1",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "indices": [
+        270,
+        293
+      ],
+      "media_url_https": "https://pbs.twimg.com/media/HZLHk5CWQAATAw8.jpg",
+      "original_info": {
+        "focus_rects": [
+          {
+            "h": 672,
+            "w": 1200,
+            "x": 0,
+            "y": 751
+          },
+          {
+            "h": 1200,
+            "w": 1200,
+            "x": 0,
+            "y": 300
+          },
+          {
+            "h": 1368,
+            "w": 1200,
+            "x": 0,
+            "y": 132
+          },
+          {
+            "h": 1500,
+            "w": 750,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 1500,
+            "w": 1200,
+            "x": 0,
+            "y": 0
+          }
+        ],
+        "height": 1500,
+        "width": 1200
+      },
+      "sizes": {
+        "large": {
+          "h": 1500,
+          "resize": "fit",
+          "w": 1200
+        },
+        "medium": {
+          "h": 1200,
+          "resize": "fit",
+          "w": 960
+        },
+        "small": {
+          "h": 680,
+          "resize": "fit",
+          "w": 544
+        },
+        "thumb": {
+          "h": 150,
+          "resize": "crop",
+          "w": 150
+        }
+      },
+      "type": "photo",
+      "url": "https://t.co/RNgbrh8jH4"
+    }
+  ],
+  "photos": [
+    {
+      "backgroundColor": {
+        "red": 204,
+        "green": 214,
+        "blue": 221
+      },
+      "cropCandidates": [
+        {
+          "h": 672,
+          "w": 1200,
+          "x": 0,
+          "y": 751
+        },
+        {
+          "h": 1200,
+          "w": 1200,
+          "x": 0,
+          "y": 300
+        },
+        {
+          "h": 1368,
+          "w": 1200,
+          "x": 0,
+          "y": 132
+        },
+        {
+          "h": 1500,
+          "w": 750,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "h": 1500,
+          "w": 1200,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "expandedUrl": "https://x.com/gandreou007/status/2130997205280690566/photo/1",
+      "url": "https://pbs.twimg.com/media/HZLHk5CWQAATAw8.jpg",
+      "width": 1200,
+      "height": 1500
+    }
+  ],
+  "conversation_count": 5,
+  "news_action_type": "conversation",
+  "isEdited": false,
+  "isStaleEdit": false
+}
