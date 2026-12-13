@@ -18,7 +18,7 @@ Spot the tell before you buy. Every shill post is a bluff; Tell shows who's sell
 ```sh
 cd worker
 pnpm install
-cp .dev.vars.example .dev.vars   # fill in COINGECKO_API_KEY, JUPITER_API_KEY and (optional) SOLANA_ALCHEMY_RPC
+cp .dev.vars.example .dev.vars   # fill in COINGECKO_API_KEY and JUPITER_API_KEY
 pnpm dev                         # http://localhost:5173
 pnpm test
 ```
@@ -28,7 +28,6 @@ Production secrets (the keys stay in the worker; the extension never sees them):
 ```sh
 cf workers secrets update COINGECKO_API_KEY --worker exit-check-api --type secret_text --text "$COINGECKO_API_KEY"
 cf workers secrets update JUPITER_API_KEY --worker exit-check-api --type secret_text --text "$JUPITER_API_KEY"
-cf workers secrets update SOLANA_ALCHEMY_RPC --worker exit-check-api --type secret_text --text "$SOLANA_ALCHEMY_RPC"   # https://solana-mainnet.g.alchemy.com/v2/<key>
 pnpm run deploy
 ```
 
@@ -37,8 +36,7 @@ pnpm run deploy
 - `GET /buy/quote?ca=<mint>&sol=<amount>&taker=<wallet>` — Jupiter Swap v2 `/order` for SOL → token, plus "% over market" against CoinGecko's onchain price. Without `taker` you get a price but no transaction. If a transaction can't be built for the taker (e.g. not enough SOL), `txError` says why.
 - `POST /buy/execute` `{ requestId, signedTransaction }` — passes the signed transaction to Jupiter `/execute` and returns `{ signature, status }`. Sells use it too.
 - `GET /sell/quote?ca=<mint>&amount=<raw token units>&taker=<wallet>` — Jupiter `/order` for token → SOL, with the SOL and USD you get.
-- `GET /prices?ca=<mint>,<mint>,…` — USD price of up to 30 tokens in one CoinGecko onchain call.
-- `GET /balances?owner=<wallet>&ca=<mint>,<mint>,…` — raw amount the wallet holds of each token (classic SPL and Token-2022), read from Solana RPC: `SOLANA_ALCHEMY_RPC` if set, else the public RPC, which rate-limits hard.
+- `GET /holdings?owner=<wallet>` — every token the wallet holds, with price and value (CoinGecko `/onchain/wallets/{address}/balances`), joined with its average buy price and unrealised/realised profit (CoinGecko `/onchain/wallets/{address}/pnl`). Native SOL comes back on its own. If PnL fails, holdings still come back with `pnl: false`.
 
 No custody: the transaction is built for and signed by the user's wallet, and tokens land in it. The worker holds no keys or funds. No referral fee is taken.
 
@@ -54,7 +52,7 @@ Load `extension/dist` as an unpacked extension in `chrome://extensions`.
 
 Buying: click a pill on an X post, pick 0.05 or 0.1 SOL, or type any amount in the third button (starts at 0.001; 0.001–10 SOL), then **Buy**. On a red verdict the button reads **Buy anyway** and needs "I read who's selling" ticked.
 
-**My bags** (second tab) lists every token bought through Tell, kept in the browser (`chrome.storage.local`, per wallet): amount, price at buy, price now, profit, and what was already taken. Prices refresh every 30 s while the tab is open. Sell 25%, 50% or All; it is a Jupiter swap back to SOL, signed the same way as a buy. Amounts come from the wallet itself (`/balances`): if it holds less than Tell bought (sold or moved elsewhere), the bag shrinks with its cost so the entry price stays, and sells use the real amount; if it holds none, the bag offers **Remove**; if it holds more, profit counts only Tell's part. A lower balance within 60 s of a trade is ignored while the RPC catches up. If the balance can't be read, the bag shows what Tell bought and says so.
+**My bags** (second tab) shows what the connected wallet holds, from CoinGecko (`/holdings`): every token, bought through Tell or anywhere else, with amount, average buy price, price now, worth, profit, and profit already taken. It re-reads every 30 s while the tab is open, and a few seconds after a trade (CoinGecko can take a moment to see one). Tokens with no buys on record (received by transfer or airdrop) show no profit. Sell 25%, 50% or All; it is a Jupiter swap back to SOL, signed the same way as a buy.
 
 Wallets only inject into web pages, not extension pages, so wallet steps happen on the Tell wallet page the worker serves at `/wallet`:
 
