@@ -137,13 +137,17 @@ async function readBody(res: Response): Promise<unknown> {
   }
 }
 
-async function jup(key: string, path: string, init?: RequestInit): Promise<any> {
+async function jup(key: string, path: string, post?: unknown): Promise<any> {
+  const headers: Record<string, string> = { "x-api-key": key, accept: "application/json" };
+  const init: RequestInit = { headers };
+  if (post !== undefined) {
+    headers["content-type"] = "application/json";
+    init.method = "POST";
+    init.body = JSON.stringify(post);
+  }
   let res: Response;
   try {
-    res = await fetch(JUP_BASE + path, {
-      ...init,
-      headers: { "x-api-key": key, accept: "application/json", ...(init?.headers ?? {}) },
-    });
+    res = await fetch(JUP_BASE + path, init);
   } catch {
     throw new BuyFailure("Could not reach Jupiter", "upstream", 502);
   }
@@ -181,7 +185,7 @@ export async function quote(sp: URLSearchParams, keys: BuyKeys, now = Date.now()
   const q = new URLSearchParams({ inputMint: SOL_MINT, outputMint: p.ca, amount: p.lamports });
   if (p.taker) q.set("taker", p.taker);
 
-  const [order, tok] = await Promise.all([jup(keys.jupiterKey, `/order?${q}`), cgToken(keys.coingeckoKey, p.ca)]);
+  const [order, tok] = await Promise.all([jup(keys.jupiterKey, `/order?${q.toString()}`), cgToken(keys.coingeckoKey, p.ca)]);
 
   const outAmount = String(order?.outAmount ?? "");
   const requestId = order?.requestId;
@@ -222,11 +226,7 @@ export async function quote(sp: URLSearchParams, keys: BuyKeys, now = Date.now()
 
 export async function execute(body: unknown, keys: BuyKeys): Promise<BuyExecuteRes> {
   const b = parseExecuteBody(body);
-  const r = await jup(keys.jupiterKey, "/execute", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(b),
-  });
+  const r = await jup(keys.jupiterKey, "/execute", b);
   if (r?.status === "Success" && typeof r.signature === "string") {
     return { signature: r.signature, status: "Success" };
   }
