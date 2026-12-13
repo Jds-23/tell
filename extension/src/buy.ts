@@ -1,5 +1,6 @@
 // Side panel buy box controller. State lives here, keyed by selection key, so the box survives the
 // panel re-rendering root.innerHTML on every storage change. The markup comes from renderBuyBox.
+import { addBuy, type Bags } from "../../shared/bags.ts";
 import { renderBuyBox, type BuyBoxState } from "../../shared/panel.ts";
 import { BUY_CUSTOM_DEFAULT, QUOTE_MAX_AGE_MS, parseSol, type BuyError, type BuyExecuteRes, type BuyQuote } from "../../shared/types.ts";
 import type { BuyMsg, Selection, WalletMsg, WalletReply } from "./messages.ts";
@@ -198,9 +199,20 @@ async function onBuy(key: string) {
     update(key, { phase: "sending" });
     const res = await buyCall<BuyExecuteRes>({ type: "buy:execute", requestId: q.requestId, signedTransaction: signedTx });
     if (res.status !== "Success") throw new Error("The transaction failed on chain. Nothing was bought.");
+    await recordBuy(taker, q, res.signature);
     update(key, { phase: "done", signature: res.signature, quote: null, quoteTaker: null });
   } catch (e) {
     update(key, { phase: "error", error: (e as Error).message });
+  }
+}
+
+/** Adds the filled buy to "My bags". Amount is the quote's: the fill can differ by the slippage. */
+async function recordBuy(wallet: string, q: BuyQuote, sig: string) {
+  try {
+    const { bags } = await chrome.storage.local.get("bags");
+    await chrome.storage.local.set({ bags: addBuy((bags as Bags) ?? {}, wallet, q, sig) });
+  } catch (e) {
+    console.error("could not save bag", e);
   }
 }
 
