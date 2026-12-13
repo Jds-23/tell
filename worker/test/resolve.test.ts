@@ -55,9 +55,21 @@ describe("decide", () => {
     expect(decide([c("A", 10)]).confident).toBe(true);
   });
 
-  it("never guesses when several tokens share the ticker, however big the top one is", () => {
-    expect(decide([c("A", 1_000_000), c("B", 100)]).confident).toBe(false);
+  it("picks the top token when it clearly dominates the runner-up", () => {
+    const d = decide([c("A", 1_000_000), c("B", 100)]);
+    expect(d.confident).toBe(true);
+    expect(d.top?.ca).toBe("A");
+    expect(decide([c("A", 100_000), c("B", 10_000)]).confident).toBe(true); // exactly 10x
+    expect(decide([c("A", 200_000), c("B", 20_000), c("C", 5)]).confident).toBe(true);
+  });
+
+  it("asks when the top tokens are close", () => {
+    expect(decide([c("A", 50_000), c("B", 10_000)]).confident).toBe(false); // 5x
     expect(decide([c("A", 499), c("B", 100)]).confident).toBe(false);
+  });
+
+  it("asks when even the top token is too thin to trust", () => {
+    expect(decide([c("A", 5_000), c("B", 1)]).confident).toBe(false);
   });
 
   it("has no top token when nothing matched", () => {
