@@ -216,6 +216,17 @@ export function verdict(r: CheckResult): CheckResult["verdict"] {
     yellow.push(`The creator still holds ${Math.round(s.devHoldingPct)}% of the supply.`);
   }
 
+  const look = r.resolution?.lookalike;
+  if (look) {
+    const t = (r.resolution?.ticker ?? r.token.symbol).replace(/^\$/, "");
+    const x = look.ratio.toFixed(1);
+    if (look.level === "high") {
+      red.unshift(`Two $${t} tokens are close in size: the other is only ${x}x smaller. Check the address before you buy.`);
+    } else {
+      yellow.push(`Another $${t} token is a similar size (${x}x smaller). Make sure this is the one you mean.`);
+    }
+  }
+
   const thin = r.coverage.trades < 20 || count < 5;
   let level: Level;
   let headline: string;

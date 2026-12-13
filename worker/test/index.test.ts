@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { analyze, sellImpactPct, type AnalyzeInput, type RawTrade } from "../src/analyze.ts";
+import { analyze, sellImpactPct, verdict, type AnalyzeInput, type RawTrade } from "../src/analyze.ts";
+import type { CheckResult, Lookalike } from "../../shared/types.ts";
 
 const CA = "Tok1111111111111111111111111111111111111pump";
 const SOL = "So11111111111111111111111111111111111111112";
@@ -119,6 +120,52 @@ describe("analyze", () => {
     const r = analyze(input([buy("a", 10, 4, "2026-12-13T06:10:00Z"), buy("b", 10, 2, "2026-12-13T06:01:00Z")]));
     expect(r.price.atPost).toBe(2);
     expect(r.price.changePct).toBe(-50);
+  });
+});
+
+describe("verdict lookalike", () => {
+  const HIGH = "Two $TOK tokens are close in size: the other is only 2.4x smaller. Check the address before you buy.";
+  const CAUTION = "Another $TOK token is a similar size (3.6x smaller). Make sure this is the one you mean.";
+
+  // 20 buyers at today's price: enough trades, nobody underwater -> green on its own.
+  const greenTrades = () => Array.from({ length: 20 }, (_, k) => buy(`b${k}`, 100, 1));
+
+  function withLookalike(r: CheckResult, lookalike?: Lookalike): CheckResult["verdict"] {
+    return verdict({ ...r, resolution: { via: "ticker", ticker: "TOK", candidates: 2, confident: true, lookalike } });
+  }
+
+  it("leaves the verdict unchanged without a lookalike", () => {
+    const r = analyze(input(greenTrades()));
+    expect(r.verdict.level).toBe("green");
+    expect(withLookalike(r)).toEqual(r.verdict);
+  });
+
+  it("makes a high lookalike the red headline", () => {
+    const r = analyze(input(greenTrades()));
+    const v = withLookalike(r, { level: "high", ratio: 2.4, ca: "Other", name: "Other" });
+    expect(v.level).toBe("red");
+    expect(v.headline).toBe(HIGH);
+  });
+
+  it("puts a high lookalike ahead of sell-side reds", () => {
+    const trades = [...greenTrades(), sell("early", 5000, 1)];
+    const v = withLookalike(analyze(input(trades)), { level: "high", ratio: 2.44, ca: "Other", name: "Other" });
+    expect(v.headline).toBe(HIGH);
+    expect(v.reasons.some((x) => x.includes("before this post"))).toBe(true);
+  });
+
+  it("turns otherwise green data yellow on a caution lookalike", () => {
+    const v = withLookalike(analyze(input(greenTrades())), { level: "caution", ratio: 3.6, ca: "Other", name: "Other" });
+    expect(v.level).toBe("yellow");
+    expect(v.headline).toBe(CAUTION);
+  });
+
+  it("keeps the sell signal as headline with a caution lookalike", () => {
+    const trades = [...greenTrades(), sell("early", 5000, 1)];
+    const v = withLookalike(analyze(input(trades)), { level: "caution", ratio: 3.6, ca: "Other", name: "Other" });
+    expect(v.level).toBe("red");
+    expect(v.headline).toContain("before this post");
+    expect(v.reasons).toContain(CAUTION);
   });
 });
 
