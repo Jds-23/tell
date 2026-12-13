@@ -1,12 +1,33 @@
 // Side panel: shows the post selected on x.com (stored by the background in storage.session).
 import { BRAND, MARK_SVG } from "../../shared/brand.ts";
 import { renderAmbiguous, renderError, renderLoading, renderPanel } from "../../shared/panel.ts";
+import { initBags, onBagCount, showBags } from "./bags.ts";
 import { BUY_SLOT, initBuy, syncBuy } from "./buy.ts";
 import type { Selection } from "./messages.ts";
 
 const root = document.getElementById("root")!;
 const context = document.getElementById("context")!;
 initBuy(root);
+
+// ---- Tabs: the check for the selected post, or "My bags" ----
+const bagsEl = document.getElementById("bags")!;
+const tabs = document.getElementById("tabs")!;
+initBags(bagsEl);
+const bagsTab = tabs.querySelector<HTMLButtonElement>('[data-tab="bags"]')!;
+onBagCount((n) => (bagsTab.textContent = n ? `My bags (${n})` : "My bags"));
+
+function showTab(tab: "check" | "bags") {
+  for (const b of tabs.querySelectorAll<HTMLButtonElement>("[data-tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === tab));
+  const bagsOn = tab === "bags";
+  bagsEl.hidden = !bagsOn;
+  root.hidden = bagsOn;
+  context.hidden = bagsOn;
+  showBags(bagsOn);
+}
+tabs.addEventListener("click", (ev) => {
+  const t = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-tab]");
+  if (t) showTab(t.dataset.tab as "check" | "bags");
+});
 
 const EMPTY = `<div class="empty">
   <span class="mark" aria-hidden="true">${MARK_SVG}</span>
@@ -68,5 +89,9 @@ root.addEventListener("click", (ev) => {
 
 chrome.storage.session.get("selection").then(({ selection }) => render(selection as Selection | undefined));
 chrome.storage.session.onChanged.addListener((changes) => {
-  if (changes.selection) render(changes.selection.newValue as Selection | undefined);
+  if (changes.selection) {
+    const next = changes.selection.newValue as Selection | undefined;
+    if (next?.key !== shown?.key) showTab("check");
+    render(next);
+  }
 });

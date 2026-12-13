@@ -9,6 +9,13 @@ const SIDEPANEL_CSS = `
 @font-face{font-family:'Google Sans Flex';src:url(fonts/GoogleSansFlex.woff2) format('woff2');font-weight:1 1000;font-stretch:25% 151%;font-style:normal;font-display:swap}
 :root{${BRAND_VARS};color-scheme:light}
 html,body{margin:0;background:var(--page);color:var(--ink);font:400 14px/20px var(--font);-webkit-font-smoothing:antialiased}
+#tabs{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:12px 12px 0}
+#tabs button{height:40px;border:0;border-radius:6px;background:var(--row);color:var(--ink);font:600 14px/20px var(--font);cursor:pointer;transition:border-radius var(--spring)}
+#tabs button:first-child{border-radius:20px 6px 6px 20px}
+#tabs button:last-child{border-radius:6px 20px 20px 6px}
+#tabs button[aria-selected="true"]{background:var(--ink);color:var(--on-ink);border-radius:20px}
+#tabs button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+[hidden]{display:none!important}
 #context{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:12px 12px 0;padding:8px 14px;border-radius:18px;background:var(--row);font-size:13px;line-height:18px;color:var(--ink)}
 #context:empty{display:none}
 #context b{font-weight:600}

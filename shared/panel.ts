@@ -1,7 +1,8 @@
 // Panel markup shared by the extension and the web demo. Plain strings, no framework.
 import { BRAND, BRAND_VARS, LEVEL_COLORS, MARK_SVG } from "./brand.ts";
 import { BUY_MAX_SOL, BUY_MIN_SOL, BUY_PRESETS_SOL, parseSol } from "./types.ts";
-import type { AmbiguousResult, BuyQuote, CheckResult, Level, Resolution, Seller } from "./types.ts";
+import type { AmbiguousResult, BuyQuote, CheckResult, Level, Resolution, Seller, SellQuote } from "./types.ts";
+import { entryUsd, pnl, uiAmount, type Bag } from "./bags.ts";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -230,6 +231,100 @@ export function renderBuyBox(s: BuyBoxState): string {
 </section>`;
 }
 
+// ---- My bags ----
+
+export const SELL_PCTS = [25, 50, 100] as const;
+
+export type SellPhase = "idle" | "quoting" | "signing" | "sending" | "done" | "error";
+
+export interface BagRow {
+  key: string;
+  bag: Bag;
+  priceUsd: number | null;
+  pct: number | null; // picked sell size
+  phase: SellPhase;
+  quote: SellQuote | null;
+  signature: string | null;
+  error: string | null;
+  soldOut?: boolean; // everything sold just now: show only the receipt
+}
+
+const price = (v: number | null) => (v == null ? "–" : `$${compact(v)}`);
+const signedUsd = (v: number) => `${v < 0 ? "−" : "+"}$${compact(Math.abs(v))}`;
+
+const SELL_BUSY: Partial<Record<SellPhase, string>> = {
+  quoting: "Getting a price…",
+  signing: "Approve in your wallet…",
+  sending: "Sending…",
+};
+
+function bagCard(r: BagRow, pubkey: string | null): string {
+  const b = r.bag;
+  if (r.soldOut) {
+    const link = r.signature ? `<a href="https://solscan.io/tx/${esc(r.signature)}" target="_blank" rel="noopener">view on Solscan</a>` : "";
+    return `<section class="buy bag"><div class="buy-head"><h4>$${esc(b.symbol)}</h4></div>
+  <p class="buy-status done"><span class="ok">Sold all ✓</span>${link}</p></section>`;
+  }
+  const p = pnl(b, r.priceUsd);
+  const dir = p.pnlPct == null ? "" : p.pnlPct >= 0 ? "up" : "down";
+  const busy = SELL_BUSY[r.phase];
+  const locked = r.phase === "signing" || r.phase === "sending";
+  const chips = SELL_PCTS.map(
+    (v) => `<button type="button" class="amt" data-sell-pct="${v}" data-bag="${esc(r.key)}" aria-pressed="${r.pct === v}"${locked ? " disabled" : ""}>${v === 100 ? "All" : `${v}%`}</button>`,
+  ).join("");
+  let line = "";
+  if (r.quote && r.pct != null && r.phase !== "error") {
+    const note = marketNote(r.quote.overMarketPct);
+    line = `You get <b class="num">~${compact(r.quote.outSol)} SOL</b>${r.quote.outUsd != null ? ` (${usd(r.quote.outUsd)})` : ""}${note ? ` · ${note}` : ""}`;
+  } else if (r.pct == null) line = "Pick how much to sell.";
+  const txError = r.quote && !r.quote.transaction && r.quote.txError && r.phase === "idle" ? r.quote.txError : null;
+  let status = "";
+  if (txError) status = `<p class="buy-status err" role="alert">${esc(/insufficient/i.test(txError) ? `${txError}. The wallet may hold less than Tell thinks.` : txError)}</p>`;
+  else if (r.phase === "done" && r.signature)
+    status = `<p class="buy-status done"><span class="ok">Sold ✓</span><a href="https://solscan.io/tx/${esc(r.signature)}" target="_blank" rel="noopener">view on Solscan</a></p>`;
+  else if (r.phase === "error" && r.error) status = `<p class="buy-status err" role="alert">${esc(r.error)}</p>`;
+  else if (busy) status = `<p class="buy-status"><i class="pulse" aria-hidden="true"></i>${busy}</p>`;
+  const canSell = r.pct != null && !busy && !txError;
+  const other = pubkey && pubkey !== b.wallet ? `<p class="s">Held in ${short(b.wallet)}. Switch to it in your wallet to sell.</p>` : "";
+  return `<section class="buy bag" data-bag-card="${esc(r.key)}">
+  <div class="buy-head"><h4>$${esc(b.symbol)} · <span class="num">${compact(uiAmount(b))}</span></h4>${p.pnlPct != null ? `<span class="v num" data-dir="${dir}">${pct(p.pnlPct)}</span>` : ""}</div>
+  <dl>
+    <dt>Bought at</dt><dd>${price(entryUsd(b))}</dd>
+    <dt>Now</dt><dd>${price(r.priceUsd)}</dd>
+    <dt>Worth</dt><dd>${p.valueUsd != null ? `$${compact(p.valueUsd)}` : "–"}${p.pnlUsd != null ? ` (${signedUsd(p.pnlUsd)})` : ""}</dd>
+    ${b.realizedUsd ? `<dt>Already taken</dt><dd>${signedUsd(b.realizedUsd)}</dd>` : ""}
+  </dl>
+  ${other}
+  <div class="amts" role="group" aria-label="How much to sell">${chips}</div>
+  <p class="quote" aria-live="polite">${line}</p>
+  <button type="button" class="go" data-sell-go="${esc(r.key)}"${canSell ? "" : " disabled"}>${r.phase === "error" ? "Try again" : "Sell"}</button>
+  <div aria-live="polite">${status}</div>
+</section>`;
+}
+
+/** "My bags": every token bought through Tell, with profit at the current price and a sell box. */
+export function renderBags(rows: BagRow[], pubkey: string | null, asOf: number | null): string {
+  if (!rows.length) {
+    return `<div class="ec unknown"><header>${BRAND_SLOT}</header><section class="verdict"><span class="pill">No bags yet</span><p>Tokens you buy from a check show up here, with what they're worth now.</p></section></div>`;
+  }
+  const total = rows.reduce(
+    (a, r) => {
+      const p = pnl(r.bag, r.priceUsd);
+      return { value: a.value + (p.valueUsd ?? 0), cost: a.cost + (p.valueUsd != null ? (r.bag.costUsd ?? 0) : 0) };
+    },
+    { value: 0, cost: 0 },
+  );
+  const tp = total.cost > 0 ? ((total.value - total.cost) / total.cost) * 100 : null;
+  return `<div class="ec bags"><header>${BRAND_SLOT}</header>
+  <div class="stats">
+    <div><span class="k">Worth now</span><span class="v num">$${compact(total.value)}</span></div>
+    <div><span class="k">Profit</span><span class="v num"${tp != null ? ` data-dir="${tp >= 0 ? "up" : "down"}"` : ""}>${tp != null ? pct(tp) : "–"}</span></div>
+  </div>
+  ${rows.map((r) => bagCard(r, pubkey)).join("")}
+  <p class="note">Prices from CoinGecko${asOf ? `, ${new Date(asOf).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}. Amounts are what each buy quoted; the fill can differ by slippage.</p>
+</div>`;
+}
+
 /** Level chip colours, from the brand tokens. */
 const LEVEL_CSS = (Object.keys(LEVEL_COLORS) as Level[])
   .map((l) => `.ec.${l}{--chip:${LEVEL_COLORS[l][0]};--on-chip:${LEVEL_COLORS[l][1]}}`)
@@ -375,6 +470,9 @@ ${LEVEL_CSS}
 .ec .buy-status{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:0 4px;font-size:14px;line-height:20px;font-weight:500}
 .ec .buy-status .ok{display:inline-flex;align-items:center;height:28px;padding:0 12px;border-radius:14px;background:var(--up);color:var(--on-up);font-weight:600}
 .ec .buy-status a{text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1.5px}
+.ec .bag dl{margin:0 4px}
+.ec .bag .buy-head .v.num{height:28px;font-size:16px}
+.ec .bag .s{padding:0 4px}
 .ec .buy-status.err{padding:10px 14px;border-radius:16px;background:var(--down);color:var(--on-down)}
 
 @keyframes ec-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.7);opacity:.35}}
