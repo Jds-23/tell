@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
-import { CheckFailure, fetchCheck, makeCg } from "./fetchCheck.ts";
+import type { AmbiguousResult, CheckResponse } from "../../shared/types.ts";
+import { CheckFailure, fetchCheck, makeCg, resolveTicker } from "./fetchCheck.ts";
 
 const CACHE_SECONDS = 30;
 // Cache API is a no-op on workers.dev, so also keep a small per-isolate memory cache.
@@ -26,14 +27,18 @@ export default {
     if (url.pathname !== "/check") return json({ error: "Not found", code: "not_found" }, 404);
 
     const ca = url.searchParams.get("ca") ?? "";
+    const symbol = (url.searchParams.get("symbol") ?? "").toUpperCase();
     const since = Number(url.searchParams.get("since"));
-    if (!SOLANA_ADDR.test(ca)) return json({ error: "ca must be a Solana token address", code: "bad_request" }, 400);
+    if (!symbol && !SOLANA_ADDR.test(ca)) {
+      return json({ error: "Pass ca (a Solana token address) or symbol (a ticker)", code: "bad_request" }, 400);
+    }
     if (!Number.isFinite(since) || since <= 0) {
       return json({ error: "since must be a unix timestamp (seconds)", code: "bad_request" }, 400);
     }
 
     // Cache per token + post minute.
-    const cacheKey = new Request(`https://cache.exit-check/check?ca=${ca}&since=${Math.floor(since / 60) * 60}`);
+    const who = symbol ? `symbol=${encodeURIComponent(symbol)}` : `ca=${ca}`;
+    const cacheKey = new Request(`https://cache.exit-check/check?${who}&since=${Math.floor(since / 60) * 60}`);
     const cache = (caches as unknown as { default: Cache }).default;
     const m = mem.get(cacheKey.url);
     if (m && Date.now() - m.at < CACHE_SECONDS * 1000) return json(JSON.parse(m.body), 200, { "x-cache": "mem" });
@@ -41,7 +46,27 @@ export default {
     if (hit) return new Response(hit.body, { headers: { ...Object.fromEntries(hit.headers), "x-cache": "hit" } });
 
     try {
-      const result = await fetchCheck(makeCg(env.COINGECKO_API_KEY), ca, Math.floor(since));
+      const cg = makeCg(env.COINGECKO_API_KEY);
+      const at = Math.floor(since);
+      let result: CheckResponse;
+      if (symbol) {
+        const d = await resolveTicker(cg, symbol);
+        const resolution = { via: "ticker" as const, ticker: symbol, candidates: d.candidates.length, confident: d.confident };
+        if (d.confident && d.top) {
+          result = { ...(await fetchCheck(cg, d.top.ca, at)), kind: "check", resolution };
+        } else {
+          const alternatives = d.candidates.slice(0, 3).map((c) => ({ ca: c.ca, name: c.name, liquidityUsd: c.liquidityUsd }));
+          result = {
+            kind: "ambiguous",
+            ticker: symbol,
+            since: at,
+            resolution: { ...resolution, alternatives },
+            verdict: { level: "unknown", headline: `Several tokens use $${symbol} and this post has no address.`, reasons: [] },
+          } satisfies AmbiguousResult;
+        }
+      } else {
+        result = { ...(await fetchCheck(cg, ca, at)), kind: "check", resolution: { via: "address", candidates: 1, confident: true } };
+      }
       const res = json(result, 200, { "cache-control": `public, max-age=${CACHE_SECONDS}` });
       if (mem.size > 500) mem.clear();
       mem.set(cacheKey.url, { at: Date.now(), body: JSON.stringify(result) });

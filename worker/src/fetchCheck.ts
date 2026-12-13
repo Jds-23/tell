@@ -1,5 +1,6 @@
 import type { CheckResult } from "../../shared/types.ts";
 import { analyze, topSellerWallets, type RawTrade, type TraderStats } from "./analyze.ts";
+import { NATIVE, NOT_CHECKABLE, decide, rankCandidates, type Decision } from "./resolve.ts";
 
 const BASE = "https://pro-api.coingecko.com/api/v3";
 const NET = "solana";
@@ -12,7 +13,7 @@ const MAX_WINDOW = 30 * 24 * 3600; // range endpoint limit
 export class CheckFailure extends Error {
   constructor(
     message: string,
-    public code: "bad_request" | "too_old" | "not_found" | "upstream",
+    public code: "bad_request" | "too_old" | "not_found" | "not_solana" | "upstream",
     public status: number,
   ) {
     super(message);
@@ -20,6 +21,32 @@ export class CheckFailure extends Error {
 }
 
 type Cg = (path: string, params?: Record<string, string | number>) => Promise<any>;
+
+const RESOLVE_TTL_MS = 5 * 60 * 1000;
+const resolved = new Map<string, { at: number; decision: Decision }>();
+
+/** Resolve a $TICKER to Solana tokens via CoinGecko onchain search (one page, 20 pools). */
+export async function resolveTicker(cg: Cg, raw: string): Promise<Decision> {
+  const ticker = raw.replace(/^\$/, "").toUpperCase();
+  if (!/^[A-Z][A-Z0-9_]{0,14}$/.test(ticker)) {
+    throw new CheckFailure("symbol must be a ticker like PUNCH", "bad_request", 400);
+  }
+  if (ticker === NATIVE) {
+    throw new CheckFailure("SOL is Solana's own coin, not a pool token, so there's nothing to check here.", "not_solana", 422);
+  }
+  if (NOT_CHECKABLE.has(ticker)) {
+    throw new CheckFailure(`$${ticker} isn't a Solana token. Exit Check looks at Solana tokens.`, "not_solana", 422);
+  }
+  const hit = resolved.get(ticker);
+  if (hit && Date.now() - hit.at < RESOLVE_TTL_MS) return hit.decision;
+
+  const search = await cg(`/onchain/search/pools`, { query: ticker, network: NET, include: "base_token" });
+  const decision = decide(rankCandidates(search, ticker));
+  if (!decision.top) throw new CheckFailure(`No Solana token found for $${ticker}.`, "not_found", 404);
+  if (resolved.size > 500) resolved.clear();
+  resolved.set(ticker, { at: Date.now(), decision });
+  return decision;
+}
 
 export function makeCg(key: string): Cg {
   return async (path, params = {}) => {
