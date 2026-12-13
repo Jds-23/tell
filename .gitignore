@@ -6,3 +6,5 @@ dist/
 .wrangler/
 spike/out/
 .playwright-mcp/
+*.pem
+*.crx
