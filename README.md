@@ -2,9 +2,20 @@
 
 Spot the tell before you buy. Every shill post is a bluff; Tell shows who's selling to you. A Chrome extension adds a pill to X posts that mention a Solana token. Click it and the side panel shows who has sold since the post, using CoinGecko onchain data. From the same panel you can buy the token with your own wallet through Jupiter.
 
-- `worker/` — Cloudflare Worker API: `GET /check`, `GET /buy/quote`, `POST /buy/execute`.
+## Try it without installing
+
+**https://tell.joydeepsingha68.workers.dev**: click **Try it now**, or go straight to [/try](https://tell.joydeepsingha68.workers.dev/try).
+
+- Real X posts are drawn on the page with a Tell pill on each token. Click a pill to see the live check: who has sold since the post, and how many buyers are losing money.
+- Paste any x.com post link to check it. Posts older than 30 days can't be checked.
+- No install, no wallet, no X login. Buying is only in the extension; the landing page has the extension zip and install steps.
+
+## Layout
+
+- `worker/` — Cloudflare Worker API: `GET /check`, `GET /buy/quote`, `POST /buy/execute`, and the `/try` page.
+- `site/` — the public site (worker `tell`): the landing page at `/`, the extension download, and `/try` forwarded to the API worker through a service binding, so the API keys stay in one worker.
 - `extension/` — MV3 Chrome extension (content script on x.com, side panel, Phantom bridge).
-- `shared/` — types and rendering shared by both.
+- `shared/` — types and rendering shared by all three.
 
 ## Requirements
 
@@ -39,6 +50,31 @@ pnpm run deploy
 - `GET /holdings?owner=<wallet>` — every token the wallet holds, with price and value (CoinGecko `/onchain/wallets/{address}/balances`), joined with its average buy price and unrealised/realised profit (CoinGecko `/onchain/wallets/{address}/pnl`). Native SOL comes back on its own. If PnL fails, holdings still come back with `pnl: false`.
 
 No custody: the transaction is built for and signed by the user's wallet, and tokens land in it. The worker holds no keys or funds. No referral fee is taken.
+
+### /try
+
+- `GET /try[?post=<x.com link or id>]` — the page. Saved demo posts (`worker/src/try-demo/`) first, then any pasted post. Post data comes from X's public embed data (`react-tweet/api` `getTweet`), cached for 10 minutes.
+- `GET /try/post?id=` — a post and its card HTML.
+- `GET /try/panel?ca=|symbol=&since=` — the check panel as HTML, for the drawer.
+
+Only the post's content is saved for demo posts. Every check is live.
+
+## Site
+
+```sh
+cd site
+pnpm install
+pnpm dev
+pnpm run deploy        # deploy the API worker first when /try changed
+```
+
+The extension download is `site/public/tell-extension.bin`, served as `/tell-extension.zip` (the build drops `.zip` files). Rebuild it after extension changes:
+
+```sh
+cd extension
+EXIT_CHECK_API=https://exit-check-api.joydeepsingha68.workers.dev bun build.ts
+rm -f ../site/public/tell-extension.bin && (cd dist && zip -qrX ../../site/public/tell-extension.bin . -x '.*')
+```
 
 ## Extension
 
