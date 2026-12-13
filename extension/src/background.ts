@@ -104,6 +104,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
+  if (msg?.type === "sell:quote") {
+    const m = msg as Extract<BuyMsg, { type: "sell:quote" }>;
+    const q = new URLSearchParams({ ca: m.ca, amount: m.amount });
+    if (m.taker) q.set("taker", m.taker);
+    relayFetch(`${__API__}/sell/quote?${q}`, undefined, sendResponse);
+    return true;
+  }
+
+  if (msg?.type === "prices") {
+    const m = msg as Extract<BuyMsg, { type: "prices" }>;
+    relayFetch(`${__API__}/prices?${new URLSearchParams({ ca: m.cas.join(",") })}`, undefined, sendResponse);
+    return true;
+  }
+
   if (msg?.type === "buy:execute") {
     const m = msg as Extract<BuyMsg, { type: "buy:execute" }>;
     const body = JSON.stringify({ requestId: m.requestId, signedTransaction: m.signedTransaction });
