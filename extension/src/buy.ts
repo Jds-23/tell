@@ -1,7 +1,7 @@
 // Side panel buy box controller. State lives here, keyed by selection key, so the box survives the
 // panel re-rendering root.innerHTML on every storage change. The markup comes from renderBuyBox.
 import { renderBuyBox, type BuyBoxState } from "../../shared/panel.ts";
-import { QUOTE_MAX_AGE_MS, type BuyError, type BuyExecuteRes, type BuyQuote } from "../../shared/types.ts";
+import { BUY_CUSTOM_DEFAULT, QUOTE_MAX_AGE_MS, parseSol, type BuyError, type BuyExecuteRes, type BuyQuote } from "../../shared/types.ts";
 import type { BuyMsg, Selection, WalletMsg, WalletReply } from "./messages.ts";
 
 /** Placeholder the panel puts under the verdict; hydrated with the buy box. */
@@ -20,6 +20,10 @@ const states = new Map<string, Entry>();
 let current: string | null = null; // selection key shown now (null: no buy box)
 let wallet: string | null = null;
 let lastSol: number | null = null; // last picked amount, used to auto-quote the next post
+let lastCustom = BUY_CUSTOM_DEFAULT; // custom field text, carried to the next post
+let lastCustomOn = false;
+let customTimer: ReturnType<typeof setTimeout> | undefined;
+const CUSTOM_DEBOUNCE_MS = 450;
 let root: HTMLElement;
 
 // ---- messaging ----
@@ -46,6 +50,13 @@ async function buyCall<T>(msg: BuyMsg): Promise<T> {
   return res.body as T;
 }
 
+/** Remember the connected wallet (null: none). The panel and other panels follow via storage. */
+function setWallet(pubkey: string | null) {
+  wallet = pubkey;
+  if (pubkey) chrome.storage.session.set({ wallet: pubkey });
+  else chrome.storage.session.remove("wallet");
+}
+
 async function walletCall(msg: WalletMsg): Promise<WalletReply & { ok: true }> {
   const res = await send<WalletReply>(msg);
   if (!res.ok) throw new Error(res.error || "Wallet error");
@@ -61,13 +72,17 @@ function paint() {
   // Keep keyboard focus on the same control across the repaint.
   const a = document.activeElement as HTMLElement | null;
   const focusSel = a && slot.contains(a) ? focusKey(a) : null;
+  const caret = a instanceof HTMLInputElement && a.type === "text" ? [a.selectionStart, a.selectionEnd] : null;
   slot.innerHTML = renderBuyBox({ ...s, pubkey: wallet });
-  if (focusSel) slot.querySelector<HTMLElement>(focusSel)?.focus();
+  const el = focusSel ? slot.querySelector<HTMLElement>(focusSel) : null;
+  el?.focus();
+  if (caret && el instanceof HTMLInputElement) el.setSelectionRange(caret[0], caret[1]);
 }
 
 function focusKey(el: HTMLElement): string | null {
   if (el.dataset.buySol) return `[data-buy-sol="${el.dataset.buySol}"]`;
-  for (const k of ["data-buy-connect", "data-buy-go", "data-buy-ack"]) if (el.hasAttribute(k)) return `[${k}]`;
+  if (el.hasAttribute("data-buy-custom")) return "[data-buy-custom]";
+  for (const k of ["data-buy-connect", "data-buy-switch", "data-buy-go", "data-buy-ack"]) if (el.hasAttribute(k)) return `[${k}]`;
   return null;
 }
 
@@ -88,6 +103,33 @@ async function quote(key: string, sol: number, taker: string | null): Promise<Bu
   return q;
 }
 
+/** Preset chip: turns the custom amount off. */
+function pickPreset(key: string, sol: number) {
+  clearTimeout(customTimer);
+  lastCustomOn = false;
+  update(key, { customOn: false });
+  pick(key, sol);
+}
+
+/** Custom field typed or focused: quote it once it's a valid amount (after a pause while typing). */
+function pickCustom(key: string, text: string, wait: number) {
+  clearTimeout(customTimer);
+  const s = states.get(key)!;
+  lastCustom = text;
+  lastCustomOn = true;
+  const sol = parseSol(text);
+  // Silent state change: don't repaint on every keystroke, the input already shows the text.
+  s.customText = text;
+  s.customOn = true;
+  if (sol == null) {
+    s.seq++; // drop any quote in flight
+    return update(key, { sol: null, quote: null, quoteTaker: null, phase: "idle", error: null });
+  }
+  if (sol === s.sol && s.quote) return paint();
+  customTimer = setTimeout(() => pick(key, sol), wait);
+  paint();
+}
+
 async function pick(key: string, sol: number) {
   lastSol = sol;
   const s = states.get(key)!;
@@ -102,8 +144,7 @@ async function pick(key: string, sol: number) {
 async function connect(): Promise<string> {
   const { pubkey } = await walletCall({ type: "wallet:connect" });
   if (!pubkey) throw new Error("Wallet did not share an address");
-  wallet = pubkey;
-  chrome.storage.session.set({ wallet: pubkey });
+  setWallet(pubkey);
   return pubkey;
 }
 
@@ -137,7 +178,22 @@ async function onBuy(key: string) {
       throw new Error("No transaction in the quote. Try again.");
     }
     update(key, { phase: "signing", error: null });
-    const { signedTx } = await walletCall({ type: "wallet:sign", tx: q.transaction });
+    let reply = await send<WalletReply>({ type: "wallet:sign", tx: q.transaction, taker });
+    if (!reply.ok && reply.code === "account_changed" && reply.pubkey) {
+      // The wallet moved to another account since we quoted: quote for that account and sign again.
+      setWallet(reply.pubkey);
+      taker = reply.pubkey;
+      q = await quote(key, s.sol, taker);
+      if (!q) return;
+      if (!q.transaction) {
+        if (q.txError) return update(key, { phase: "idle" });
+        throw new Error("No transaction in the quote. Try again.");
+      }
+      update(key, { phase: "signing", error: null });
+      reply = await send<WalletReply>({ type: "wallet:sign", tx: q.transaction, taker });
+    }
+    if (!reply.ok) throw new Error(reply.error || "Wallet error");
+    const signedTx = reply.signedTx;
     if (!signedTx) throw new Error("Wallet did not sign the transaction");
     update(key, { phase: "sending" });
     const res = await buyCall<BuyExecuteRes>({ type: "buy:execute", requestId: q.requestId, signedTransaction: signedTx });
@@ -163,14 +219,29 @@ export function initBuy(el: HTMLElement) {
     if (!changes.wallet) return;
     wallet = (changes.wallet.newValue as string | undefined) || null;
     paint();
+    // Account switched in the wallet: the shown quote was built for another account, so refresh it.
+    const s = current ? states.get(current) : undefined;
+    if (current && s && s.quoteTaker && s.quoteTaker !== wallet && s.sol != null && s.phase === "idle") pick(current, s.sol);
   });
   root.addEventListener("click", (ev) => {
-    const t = (ev.target as HTMLElement).closest<HTMLElement>("[data-buy-sol],[data-buy-connect],[data-buy-go]");
+    const t = (ev.target as HTMLElement).closest<HTMLElement>(
+      "[data-buy-sol],[data-buy-connect],[data-buy-go],[data-buy-switch]",
+    );
     const key = current;
     if (!t || !key || !root.contains(t) || (t as HTMLButtonElement).disabled) return;
-    if (t.dataset.buySol) pick(key, Number(t.dataset.buySol));
+    if (t.dataset.buySol) pickPreset(key, Number(t.dataset.buySol));
     else if (t.hasAttribute("data-buy-connect")) onConnect(key);
     else if (t.hasAttribute("data-buy-go")) onBuy(key);
+    else if (t.hasAttribute("data-buy-switch")) onConnect(key); // the wallet tab lists every wallet
+  });
+  root.addEventListener("input", (ev) => {
+    const t = ev.target as HTMLInputElement;
+    if (current && t.matches("[data-buy-custom]")) pickCustom(current, t.value, CUSTOM_DEBOUNCE_MS);
+  });
+  root.addEventListener("focusin", (ev) => {
+    const t = ev.target as HTMLInputElement;
+    const s = current ? states.get(current) : undefined;
+    if (current && s && !s.customOn && t.matches("[data-buy-custom]")) pickCustom(current, t.value, 0);
   });
   root.addEventListener("change", (ev) => {
     const t = ev.target as HTMLInputElement;
@@ -200,6 +271,8 @@ export function syncBuy(sel: Selection | undefined) {
       quote: null,
       quoteTaker: null,
       pubkey: null,
+      customText: lastCustom,
+      customOn: lastCustomOn,
       ack: false,
       signature: null,
       error: null,

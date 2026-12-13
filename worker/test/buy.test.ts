@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { SOL_MINT } from "../../shared/types.ts";
+import { SOL_MINT, parseSol } from "../../shared/types.ts";
 import { BuyFailure, execute, mapJupiterError, overMarketPct, priceUsdJup, quote, toUi } from "../src/buy.ts";
 
 const CA = "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump";
@@ -194,6 +194,7 @@ describe("quote", () => {
     [{ ca: CA }],
     [{ ca: CA, sol: "0" }],
     [{ ca: CA, sol: "-1" }],
+    [{ ca: CA, sol: "0.0009" }],
     [{ ca: CA, sol: "10.5" }],
     [{ ca: CA, sol: "abc" }],
     [{ ca: CA, sol: "0.01", taker: "not-a-wallet" }],
@@ -244,4 +245,15 @@ describe("execute", () => {
       expect(calls).toHaveLength(0);
     },
   );
+});
+
+describe("parseSol (custom amount)", () => {
+  it.each([
+    ["0.001", 0.001],
+    ["0,5", 0.5],
+    [" 2 ", 2],
+    ["10", 10],
+    [".25", 0.25],
+  ])("accepts %j", (t, n) => expect(parseSol(t)).toBe(n));
+  it.each(["", "0", "0.0009", "10.01", "1e-3", "abc", "1.2.3", "-1"])("rejects %j", (t) => expect(parseSol(t)).toBeNull());
 });

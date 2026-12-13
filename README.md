@@ -19,7 +19,7 @@ See who's selling to you before you tap buy. A Chrome extension adds a pill to X
 cd worker
 pnpm install
 cp .dev.vars.example .dev.vars   # fill in COINGECKO_API_KEY and JUPITER_API_KEY
-pnpm dev                         # http://localhost:8787
+pnpm dev                         # http://localhost:5173
 pnpm test
 ```
 
@@ -43,12 +43,19 @@ No custody: the transaction is built for and signed by the user's wallet, and to
 ```sh
 cd extension
 bun install
-EXIT_CHECK_API=https://<your-worker>.workers.dev bun build.ts   # default API: http://localhost:8787
+EXIT_CHECK_API=https://<your-worker>.workers.dev bun build.ts   # default API: http://localhost:8787 (match your dev server)
 ```
 
 Load `extension/dist` as an unpacked extension in `chrome://extensions`.
 
-Buying: click a pill on an X post, pick 0.05 / 0.1 / 0.25 SOL, **Connect wallet** (approve in Phantom), then **Buy** and approve. On a red verdict the button reads **Buy anyway** and needs "I read who's selling" ticked. Phantom only injects into web pages, so the side panel talks to it through a script running on the open X tab — keep an X tab open.
+Buying: click a pill on an X post, pick 0.05 or 0.1 SOL, or type any amount in the third button (starts at 0.001; 0.001–10 SOL), then **Buy**. On a red verdict the button reads **Buy anyway** and needs "I read who's selling" ticked.
+
+Wallets only inject into web pages, not extension pages, so wallet steps happen on the Tell wallet page the worker serves at `/wallet`:
+
+- **Connect wallet** / **Switch** opens it in a new tab. It lists every Solana wallet in the browser; pick one and approve. A wallet that isn't set up says so on its row, and you can pick another.
+- **Buy** opens it in a small popup that asks the wallet you connected to sign. The popup closes itself once signed.
+
+The page reports back through `externally_connectable`, which `build.ts` limits to the API origin it was built with, so rebuild the extension whenever the API URL changes.
 
 ### Dev fixture
 
