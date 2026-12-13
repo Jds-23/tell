@@ -1,0 +1,44 @@
+{
+  "__typename": "Tweet",
+  "favorite_count": 62,
+  "lang": "en",
+  "created_at": "2026-12-12T21:02:55.000Z",
+  "display_text_range": [
+    0,
+    102
+  ],
+  "entities": {
+    "symbols": [
+      {
+        "indices": [
+          18,
+          23
+        ],
+        "text": "BONK"
+      }
+    ]
+  },
+  "id_str": "2131857354627195220",
+  "text": "Reminder to stack $BONK for the next cycle \n\nThe Dog keeps grinding in the Bear preparing for the Bull",
+  "user": {
+    "id_str": "872290782551527424",
+    "name": "Kadense Pengu°❗️❗️❗️",
+    "screen_name": "iamkadense",
+    "is_blue_verified": true,
+    "profile_image_shape": "Circle",
+    "verified": false,
+    "profile_image_url_https": "https://pbs.twimg.com/profile_images/1869066140791480320/_CdY9Ixi_normal.jpg"
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "2131857354627195220"
+    ],
+    "editable_until_msecs": "1797112975000",
+    "edits_remaining": "5",
+    "is_edit_eligible": true
+  },
+  "conversation_count": 11,
+  "news_action_type": "conversation",
+  "isEdited": false,
+  "isStaleEdit": false
+}

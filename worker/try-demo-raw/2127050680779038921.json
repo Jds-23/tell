@@ -1,0 +1,391 @@
+{
+  "__typename": "Tweet",
+  "favorite_count": 1,
+  "lang": "en",
+  "possibly_sensitive": false,
+  "created_at": "2026-11-29T14:42:55.000Z",
+  "display_text_range": [
+    0,
+    221
+  ],
+  "entities": {
+    "hashtags": [
+      {
+        "indices": [
+          184,
+          191
+        ],
+        "text": "Solana"
+      },
+      {
+        "indices": [
+          192,
+          208
+        ],
+        "text": "SolanaMemecoins"
+      },
+      {
+        "indices": [
+          209,
+          218
+        ],
+        "text": "Memecoin"
+      }
+    ],
+    "media": [
+      {
+        "display_url": "pic.x.com/NW4VdeARVn",
+        "expanded_url": "https://x.com/EarlyChad_/status/2127050680779038921/photo/1",
+        "indices": [
+          219,
+          242
+        ],
+        "url": "https://t.co/NW4VdeARVn"
+      }
+    ]
+  },
+  "id_str": "2127050680779038921",
+  "text": "$21K → $374K MC = 17.81x 🚀\n\nMy $FORTNITE2 call.\n\nCalled early. Momentum followed. 🔥\nKeep watching — the next move could be bigger. 👀\n\nCA: Ht6NzHQ2fhsbV8DFBEGuQcWRoTroNcuLrhY8JdNU4wvw\n\n#Solana #SolanaMemecoins #Memecoin https://t.co/NW4VdeARVn",
+  "user": {
+    "id_str": "2394021621",
+    "name": "EarlyChad",
+    "screen_name": "EarlyChad_",
+    "is_blue_verified": true,
+    "profile_image_shape": "Circle",
+    "verified": false,
+    "profile_image_url_https": "https://pbs.twimg.com/profile_images/2103078396242563072/A8By2ujI_normal.jpg"
+  },
+  "edit_control": {
+    "edit_tweet_ids": [
+      "2127050680779038921"
+    ],
+    "editable_until_msecs": "1795966975000",
+    "edits_remaining": "5",
+    "is_edit_eligible": true
+  },
+  "mediaDetails": [
+    {
+      "display_url": "pic.x.com/NW4VdeARVn",
+      "expanded_url": "https://x.com/EarlyChad_/status/2127050680779038921/photo/1",
+      "ext_media_availability": {
+        "status": "Available"
+      },
+      "indices": [
+        219,
+        242
+      ],
+      "media_url_https": "https://pbs.twimg.com/media/HYTNTVfWYAAVaKK.jpg",
+      "original_info": {
+        "focus_rects": [
+          {
+            "h": 660,
+            "w": 1179,
+            "x": 0,
+            "y": 81
+          },
+          {
+            "h": 1179,
+            "w": 1179,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 1268,
+            "w": 1112,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 1268,
+            "w": 634,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 1268,
+            "w": 1179,
+            "x": 0,
+            "y": 0
+          }
+        ],
+        "height": 1268,
+        "width": 1179
+      },
+      "sizes": {
+        "large": {
+          "h": 1268,
+          "resize": "fit",
+          "w": 1179
+        },
+        "medium": {
+          "h": 1200,
+          "resize": "fit",
+          "w": 1116
+        },
+        "small": {
+          "h": 680,
+          "resize": "fit",
+          "w": 632
+        },
+        "thumb": {
+          "h": 150,
+          "resize": "crop",
+          "w": 150
+        }
+      },
+      "type": "photo",
+      "url": "https://t.co/NW4VdeARVn"
+    }
+  ],
+  "photos": [
+    {
+      "backgroundColor": {
+        "red": 204,
+        "green": 214,
+        "blue": 221
+      },
+      "cropCandidates": [
+        {
+          "h": 660,
+          "w": 1179,
+          "x": 0,
+          "y": 81
+        },
+        {
+          "h": 1179,
+          "w": 1179,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "h": 1268,
+          "w": 1112,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "h": 1268,
+          "w": 634,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "h": 1268,
+          "w": 1179,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "expandedUrl": "https://x.com/EarlyChad_/status/2127050680779038921/photo/1",
+      "url": "https://pbs.twimg.com/media/HYTNTVfWYAAVaKK.jpg",
+      "width": 1179,
+      "height": 1268
+    }
+  ],
+  "conversation_count": 0,
+  "news_action_type": "conversation",
+  "quoted_tweet": {
+    "favorite_count": 2,
+    "lang": "en",
+    "possibly_sensitive": false,
+    "reply_count": 0,
+    "retweet_count": 0,
+    "created_at": "2026-11-29T04:07:51.000Z",
+    "display_text_range": [
+      0,
+      169
+    ],
+    "entities": {
+      "hashtags": [
+        {
+          "indices": [
+            117,
+            124
+          ],
+          "text": "Solana"
+        },
+        {
+          "indices": [
+            125,
+            137
+          ],
+          "text": "CryptoAlpha"
+        },
+        {
+          "indices": [
+            138,
+            147
+          ],
+          "text": "Memecoin"
+        },
+        {
+          "indices": [
+            148,
+            154
+          ],
+          "text": "Degen"
+        },
+        {
+          "indices": [
+            155,
+            165
+          ],
+          "text": "bbvpicks4"
+        }
+      ],
+      "media": [
+        {
+          "display_url": "pic.x.com/xyJAfd2eFa",
+          "expanded_url": "https://x.com/EarlyChad_/status/2126890860402930157/photo/1",
+          "indices": [
+            166,
+            189
+          ],
+          "url": "https://t.co/xyJAfd2eFa"
+        }
+      ]
+    },
+    "id_str": "2126890860402930157",
+    "text": "$FORTNITE2 — $21K MC 🚀📈\n\n👀 Eyes on this one.\n🔥 Don’t sleep on it.\n\nCA: Ht6NzHQ2fhsbV8DFBEGuQcWRoTroNcuLrhY8JdNU4wvw\n\n#Solana #CryptoAlpha #Memecoin #Degen #bbvpicks4 https://t.co/xyJAfd2eFa",
+    "user": {
+      "id_str": "2394021621",
+      "name": "EarlyChad",
+      "screen_name": "EarlyChad_",
+      "is_blue_verified": true,
+      "profile_image_shape": "Circle",
+      "verified": false,
+      "profile_image_url_https": "https://pbs.twimg.com/profile_images/2103078396242563072/A8By2ujI_normal.jpg"
+    },
+    "edit_control": {
+      "edit_tweet_ids": [
+        "2126890860402930157"
+      ],
+      "editable_until_msecs": "1795928871000",
+      "edits_remaining": "5",
+      "is_edit_eligible": true
+    },
+    "mediaDetails": [
+      {
+        "display_url": "pic.x.com/xyJAfd2eFa",
+        "expanded_url": "https://x.com/EarlyChad_/status/2126890860402930157/photo/1",
+        "ext_media_availability": {
+          "status": "Available"
+        },
+        "indices": [
+          166,
+          189
+        ],
+        "media_url_https": "https://pbs.twimg.com/media/HYQ79jGXkAAePnM.jpg",
+        "original_info": {
+          "focus_rects": [
+            {
+              "h": 634,
+              "w": 1132,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "h": 636,
+              "w": 636,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "h": 636,
+              "w": 558,
+              "x": 0,
+              "y": 0
+            },
+            {
+              "h": 636,
+              "w": 318,
+              "x": 95,
+              "y": 0
+            },
+            {
+              "h": 636,
+              "w": 1132,
+              "x": 0,
+              "y": 0
+            }
+          ],
+          "height": 636,
+          "width": 1132
+        },
+        "sizes": {
+          "large": {
+            "h": 636,
+            "resize": "fit",
+            "w": 1132
+          },
+          "medium": {
+            "h": 636,
+            "resize": "fit",
+            "w": 1132
+          },
+          "small": {
+            "h": 382,
+            "resize": "fit",
+            "w": 680
+          },
+          "thumb": {
+            "h": 150,
+            "resize": "crop",
+            "w": 150
+          }
+        },
+        "type": "photo",
+        "url": "https://t.co/xyJAfd2eFa"
+      }
+    ],
+    "photos": [
+      {
+        "backgroundColor": {
+          "red": 204,
+          "green": 214,
+          "blue": 221
+        },
+        "cropCandidates": [
+          {
+            "h": 634,
+            "w": 1132,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 636,
+            "w": 636,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 636,
+            "w": 558,
+            "x": 0,
+            "y": 0
+          },
+          {
+            "h": 636,
+            "w": 318,
+            "x": 95,
+            "y": 0
+          },
+          {
+            "h": 636,
+            "w": 1132,
+            "x": 0,
+            "y": 0
+          }
+        ],
+        "expandedUrl": "https://x.com/EarlyChad_/status/2126890860402930157/photo/1",
+        "url": "https://pbs.twimg.com/media/HYQ79jGXkAAePnM.jpg",
+        "width": 1132,
+        "height": 636
+      }
+    ],
+    "isEdited": false,
+    "isStaleEdit": false
+  },
+  "isEdited": false,
+  "isStaleEdit": false
+}

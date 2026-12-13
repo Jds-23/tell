@@ -2,28 +2,17 @@
 // badge, prefetches the check when the tweet is on screen, and sends the selected post to the side panel.
 import { BRAND, LEVEL_COLORS, TOKENS } from "../../shared/brand.ts";
 import { LEVEL_LABEL } from "../../shared/panel.ts";
-import { NATIVE, NOT_CHECKABLE, tickerFromHref } from "../../shared/tickers.ts";
+import { NATIVE, NOT_CHECKABLE, findTokenAddress, tickerFromHref, tweetTimeFromId } from "../../shared/tickers.ts";
 import type { CheckResponse, Level } from "../../shared/types.ts";
 
 declare const __API__: string;
 declare const __BUILD__: string;
-
-const SOLANA_ADDR = /(?<![1-9A-HJ-NP-Za-km-z])[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9A-HJ-NP-Za-km-z])/g;
 
 const targetKey = (t: Target) => `${t.kind}:${t.value}`;
 
 import type { Selection, State, Target } from "./messages.ts";
 const results = new Map<string, State>(); // key: target|since
 const waiters = new Map<string, Array<(s: State) => void>>();
-
-/** A plausible token address: base58, 32–44 chars, mixes digits and letters. */
-export function findTokenAddress(text: string): string | null {
-  for (const m of text.matchAll(SOLANA_ADDR)) {
-    const s = m[0];
-    if (/\d/.test(s) && /[a-z]/.test(s) && /[A-Z]/.test(s)) return s;
-  }
-  return null;
-}
 
 /** First cashtag in the tweet text that could be a Solana pool token. */
 function findTicker(textEl: HTMLElement): string | null {
@@ -144,11 +133,6 @@ function tweetHaystack(article: HTMLElement, textEl: HTMLElement): string {
     parts.push(el.getAttribute("aria-label") ?? "", el.getAttribute("title") ?? "");
   }
   return parts.join(" ");
-}
-
-/** Post time from the tweet's snowflake ID (works when X renders no <time> element). */
-export function tweetTimeFromId(id: string): number {
-  return Math.floor(Number((BigInt(id) >> 22n) + 1288834974657n) / 1000);
 }
 
 /** The tweet's text box: old X markup (data-testid) or new markup (div[dir=auto][lang]). */

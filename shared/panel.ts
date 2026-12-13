@@ -54,7 +54,7 @@ function matchNote(res: Resolution | undefined): string {
 export function renderAmbiguous(r: AmbiguousResult): string {
   const alts = r.resolution.alternatives ?? [];
   return `
-<div class="ec unknown">
+<div class="ec unknown" data-level="unknown">
   <header>
     <div class="title"><b>$${esc(r.ticker)}</b><span>${r.resolution.candidates} tokens on Solana</span></div>
     ${BRAND_SLOT}
@@ -97,7 +97,7 @@ export function renderPanel(r: CheckResult, slot = ""): string {
     : `Based on a sample of ${r.coverage.trades.toLocaleString()} trades spread across the time since the post.`;
 
   return `
-<div class="ec ${level}">
+<div class="ec ${level}" data-level="${level}">
   <header>
     ${img}
     <div class="title"><b>$${esc(r.token.symbol)}</b><span>${esc(r.token.name)}</span></div>
@@ -142,7 +142,7 @@ export function renderLoading(): string {
 }
 
 export function renderError(msg: string): string {
-  return `<div class="ec unknown"><header>${BRAND_SLOT}</header><section class="verdict"><span class="pill">Couldn't check</span><p>${esc(msg)}</p></section></div>`;
+  return `<div class="ec unknown" data-level="unknown"><header>${BRAND_SLOT}</header><section class="verdict"><span class="pill">Couldn't check</span><p>${esc(msg)}</p></section></div>`;
 }
 
 // ---- Buy box ----

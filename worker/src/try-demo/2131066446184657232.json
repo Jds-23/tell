@@ -1,0 +1,41 @@
+{
+  "id": "2131066446184657232",
+  "url": "https://x.com/PhoenixTrade/status/2131066446184657232",
+  "text": "$JTO is up 8.8% in the last 24 hours on Phoenix.\n\nhttps://t.co/jpSpinPyCx",
+  "createdAt": "2026-12-10T16:40:08.000Z",
+  "author": {
+    "name": "Phoenix",
+    "handle": "PhoenixTrade",
+    "avatarUrl": "https://pbs.twimg.com/profile_images/1999032071046463488/nXS4QQ06_bigger.jpg",
+    "avatarShape": "square",
+    "verified": "business"
+  },
+  "entities": {
+    "cashtags": [
+      {
+        "text": "JTO",
+        "indices": [
+          0,
+          4
+        ]
+      }
+    ],
+    "urls": [
+      {
+        "url": "https://t.co/jpSpinPyCx",
+        "display": "phoenix.trade/JTO",
+        "expanded": "https://phoenix.trade/JTO",
+        "indices": [
+          50,
+          73
+        ]
+      }
+    ],
+    "mentions": [],
+    "hashtags": []
+  },
+  "counts": {
+    "likes": 37,
+    "replies": 9
+  }
+}

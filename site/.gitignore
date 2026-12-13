@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.cloudflare/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+*.log
+.DS_Store
+
+# Built extension zip, renamed: the build drops .zip assets. Served as /tell-extension.zip.
+!public/tell-extension.bin

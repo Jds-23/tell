@@ -1,0 +1,31 @@
+{
+  "id": "2130276403182506182",
+  "url": "https://x.com/whalewatchalert/status/2130276403182506182",
+  "text": "A BONK whale just bought $30.48K of $Fartcoin at $61.02M MC 🐳",
+  "createdAt": "2026-12-08T12:20:47.000Z",
+  "author": {
+    "name": "Whale Watch by Moby",
+    "handle": "whalewatchalert",
+    "avatarUrl": "https://pbs.twimg.com/profile_images/1897776430341083140/aY2MwRYH_bigger.jpg",
+    "avatarShape": "circle",
+    "verified": "blue"
+  },
+  "entities": {
+    "cashtags": [
+      {
+        "text": "Fartcoin",
+        "indices": [
+          36,
+          45
+        ]
+      }
+    ],
+    "urls": [],
+    "mentions": [],
+    "hashtags": []
+  },
+  "counts": {
+    "likes": 14,
+    "replies": 0
+  }
+}
