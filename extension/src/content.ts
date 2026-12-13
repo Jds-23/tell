@@ -6,7 +6,6 @@ import type { CheckResult, Level } from "../../shared/types.ts";
 declare const __API__: string;
 
 const SOLANA_ADDR = /(?<![1-9A-HJ-NP-Za-km-z])[1-9A-HJ-NP-Za-km-z]{32,44}(?![1-9A-HJ-NP-Za-km-z])/g;
-const SEEN = "ecSeen";
 
 type State = { status: "loading" } | { status: "ok"; data: CheckResult } | { status: "error"; msg: string };
 const results = new Map<string, State>(); // key: ca|since
@@ -168,13 +167,35 @@ function postTime(article: HTMLElement): number | null {
   return dt ? Math.floor(Date.parse(dt) / 1000) : null;
 }
 
-function attach(article: HTMLElement) {
-  if (article.dataset[SEEN]) return;
+// Per-article state. X re-renders tweet text (wiping our badge) and recycles <article>s while scrolling,
+// so remember what each article showed and re-check on every mutation.
+const tracked = new WeakMap<HTMLElement, { since: number; badge: HTMLElement | null; ca: string | null }>();
+
+function placeBadge(article: HTMLElement, badge: HTMLElement, ca: string) {
   const textEl = findTextEl(article);
+  if (!textEl) return;
+  // After the link that carries the address (smart cashtag chip), else after a $cashtag, else at the end.
+  const links = [...textEl.querySelectorAll<HTMLElement>("a[href]")];
+  const anchor =
+    links.find((a) => (a.getAttribute("href") ?? "").includes(ca)) ??
+    links.find((a) => /%24|\$/.test(a.getAttribute("href") ?? ""));
+  if (anchor) anchor.after(badge);
+  else textEl.appendChild(badge);
+}
+
+function attach(article: HTMLElement) {
   const since = postTime(article);
+  const known = tracked.get(article);
+  if (known && known.since === since) {
+    // Same tweet: put the badge back if X's re-render removed it.
+    if (known.badge && known.ca && !known.badge.isConnected) placeBadge(article, known.badge, known.ca);
+    return;
+  }
+  known?.badge?.remove(); // article recycled for another tweet
+  const textEl = findTextEl(article);
   if (!textEl || !since) return; // not rendered yet; a later mutation will retry
-  article.dataset[SEEN] = "1";
   const ca = findTokenAddress(tweetHaystack(article, textEl));
+  tracked.set(article, { since, badge: null, ca });
   if (!ca) return;
   console.info("[Exit Check] token found", ca, "posted", new Date(since * 1000).toISOString());
 
@@ -205,13 +226,8 @@ function attach(article: HTMLElement) {
     open();
   });
 
-  // Place after the link that carries the address (smart cashtag chip), else after a $cashtag, else at the end.
-  const links = [...textEl.querySelectorAll<HTMLElement>("a[href]")];
-  const anchor =
-    links.find((a) => (a.getAttribute("href") ?? "").includes(ca)) ??
-    links.find((a) => /%24|\$/.test(a.getAttribute("href") ?? ""));
-  if (anchor) anchor.after(badge);
-  else textEl.appendChild(badge);
+  tracked.set(article, { since, badge, ca });
+  placeBadge(article, badge, ca);
   onScreen.observe(badge);
 }
 
@@ -222,11 +238,11 @@ function scan(rootNode: ParentNode) {
 console.info("[Exit Check] active, API:", __API__);
 scan(document);
 new MutationObserver((muts) => {
-  for (const m of muts)
-    for (const n of m.addedNodes) {
-      if (!(n instanceof HTMLElement)) continue;
-      const inside = n.closest<HTMLElement>("article");
-      if (inside) attach(inside);
-      else scan(n);
-    }
+  const touched = new Set<HTMLElement>();
+  for (const m of muts) {
+    const inside = (m.target as HTMLElement).closest?.<HTMLElement>("article");
+    if (inside) touched.add(inside); // covers removals of our badge too
+    for (const n of m.addedNodes) if (n instanceof HTMLElement && !inside) scan(n);
+  }
+  touched.forEach(attach);
 }).observe(document.body, { childList: true, subtree: true });
