@@ -48,7 +48,7 @@ export function landingHtml(): string {
   <a class="btn secondary" href="#extension">Get the extension</a>
 </div>
 <p class="note">No install, no wallet, no X login needed to try it.</p>
-<figure><img src="/check.png" width="1280" height="800" alt="Tell's panel next to an X post: High risk, most buyers since the post are losing money, and the biggest sellers since the post."></figure>
+<figure><img src="/x-feed.jpg" width="2344" height="1466" alt="An X feed with a Tell pill on every $cashtag post (High risk, Be careful, Which one?), and Tell's side panel checking $mihao: Be careful, 7 in 10 people who bought since the post are losing money."></figure>
 <section id="extension">
   <h2>Get the extension</h2>
   <p class="note">Tell for Chrome is waiting for Chrome Web Store review. Until then, load it yourself:</p>
