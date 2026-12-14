@@ -36,6 +36,13 @@ html,body{margin:0;background:var(--page);color:var(--ink);font:400 14px/20px va
 .empty li:first-child:hover{border-top-left-radius:14px;border-top-right-radius:14px}
 .empty li:last-child:hover{border-bottom-left-radius:14px;border-bottom-right-radius:14px}
 .empty .rk{flex:none;display:grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--ink);color:var(--on-ink);font-size:12px;line-height:16px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:-2px}
+.share{display:grid;gap:6px;margin:2px 0 0}
+.share button{height:44px;border:0;border-radius:22px;background:var(--row);color:var(--ink);font:600 14px/20px var(--font);cursor:pointer;transition:border-radius var(--spring),background var(--ease),color var(--ease)}
+.share button:hover{border-radius:10px;background:var(--ink);color:var(--on-ink)}
+.share button:disabled{cursor:progress;opacity:.6}
+.share button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.share-note{margin:0;padding:0 8px;font-size:13px;line-height:18px;color:var(--label)}
+.share-note[data-s=error]{color:var(--ink)}
 @keyframes tell-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.empty .mark .spin{animation:none}.empty li{transition:none}}
 `;

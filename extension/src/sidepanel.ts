@@ -4,6 +4,7 @@ import { renderAmbiguous, renderError, renderLoading, renderPanel } from "../../
 import { initBags, showBags } from "./bags.ts";
 import { BUY_SLOT, initBuy, syncBuy } from "./buy.ts";
 import type { Selection } from "./messages.ts";
+import { share, shareSlot } from "./sharePanel.ts";
 
 const root = document.getElementById("root")!;
 const context = document.getElementById("context")!;
@@ -56,7 +57,7 @@ function render(sel: Selection | undefined) {
     s.status === "ok"
       ? s.data.kind === "ambiguous"
         ? renderAmbiguous(s.data)
-        : renderPanel(s.data, BUY_SLOT)
+        : renderPanel(s.data, BUY_SLOT + shareSlot(sel))
       : s.status === "error"
         ? renderError(s.msg)
         : renderLoading();
@@ -83,6 +84,7 @@ function pick(ca: string) {
 root.addEventListener("click", (ev) => {
   const b = (ev.target as HTMLElement).closest<HTMLElement>("[data-pick-ca]");
   if (b?.dataset.pickCa) pick(b.dataset.pickCa);
+  if ((ev.target as HTMLElement).closest("[data-share]") && shown) share(shown, () => render(shown));
 });
 
 chrome.storage.session.get("selection").then(({ selection }) => render(selection as Selection | undefined));

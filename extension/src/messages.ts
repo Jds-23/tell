@@ -12,8 +12,23 @@ export interface Selection {
   target: Target;
   since: number;
   postUrl: string | null;
+  tabId?: number; // x.com tab the post was picked in (set by the background)
   state: State;
 }
+
+// ---- Share ----
+// Side panel -> background:  { type: "share:quote", ... } -> ShareReply. The background focuses the x.com tab
+//                            (or opens the post) and passes the job on.
+// Background -> content:     { type: "share:compose", job } -> ShareReply, once the composer has the image or failed.
+/** Quote `postUrl` with `text` and the result card (`png`, a data: URL). */
+export interface ShareJob {
+  postUrl: string;
+  text: string;
+  png: string;
+}
+export type ShareMsg = ({ type: "share:quote"; tabId?: number } & ShareJob) | { type: "share:compose"; job: ShareJob };
+/** attached: the image is in the composer. Otherwise the user pastes it (it's on the clipboard). */
+export type ShareReply = { ok: true; attached: boolean } | { ok: false; error: string };
 
 // ---- Buy ----
 // Side panel -> background:   { type: "buy:quote", ca, sol, taker? }  -> { ok, body: BuyQuote | BuyError }
