@@ -90,3 +90,5 @@ The page reports back through `externally_connectable`, which `build.ts` limits 
 cd extension && bun build.ts && python3 -m http.server 5500
 # open http://localhost:5500/dev/fixture.html?mockcheck=1
 ```
+
+Posts with a status link get a fake Repost button; **Share result on X** in the panel then runs the real quote flow against a fake composer (`window.shareLog` has the messages).

@@ -22,6 +22,7 @@ A reader buys straight from a post without seeing who is on the other side of th
 - **What happened since the post.** The panel shows how many people who bought since the post are losing money, how the price moved, and the biggest sellers, with whether each one bought cheaper, before the post went up.
 - **A plain verdict.** *High risk*, *Be careful* or *Looks okay*, with the reasons in one line each: "7 in 10 people who bought since this post are losing money", "Wallets that bought cheaper, before this post, sold $48k to buyers since", "The creator can freeze your tokens".
 - **Buy or sell from the panel.** Jupiter builds the swap, your own wallet signs it, and the tokens land in your wallet. On a red verdict the button reads **Buy anyway** and asks you to confirm you read who's selling.
+- **Share the result.** One click quotes the post on X with an image of the check (verdict, buyers losing money, price since the post, chart). Tell opens X's own Quote box with the text and image in place; you read it and press Post. If X's layout changes, the image is on your clipboard to paste.
 - **My bags.** Every token the connected wallet holds, with average buy price, worth and profit, and 25% / 50% / All sell buttons.
 - **No install needed to try it.** [`/try`](https://gettell.fun/try) draws real X posts with Tell pills on them, and checks any x.com link you paste. No wallet or X login.
 
