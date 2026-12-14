@@ -7,6 +7,8 @@ export default defineConfig({
 		compatibilityDate: "2026-12-08",
 		entrypoint,
 		observability: { enabled: true },
+		domains: ["gettell.fun", "www.gettell.fun"],
+		workersDev: true,
 		// /try lives in the API worker, which holds the CoinGecko key; this worker only forwards to it.
 		env: { API: bindings.worker({ worker: "exit-check-api" }), ASSETS: bindings.assets() },
 		assets: { runWorkerFirst: ["/", "/try", "/try/*", "/tell-extension.zip"] },
