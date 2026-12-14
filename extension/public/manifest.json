@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tell",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Every shill has a tell. Click a token pill on X to see who's selling it to you, with CoinGecko onchain data.",
   "icons": {
     "16": "icons/icon-16.png",

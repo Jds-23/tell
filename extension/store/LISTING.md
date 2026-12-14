@@ -1,11 +1,11 @@
-# Chrome Web Store listing: Tell 0.3.0
+# Chrome Web Store listing: Tell 0.4.0
 
-Upload `extension/tell-0.3.0.zip`. Rebuild it with:
+Upload `extension/tell-0.4.0.zip`. Rebuild it with:
 
 ```sh
 cd extension
 EXIT_CHECK_API=https://exit-check-api.joydeepsingha68.workers.dev bun build.ts
-rm -f tell-0.3.0.zip && (cd dist && zip -qrX ../tell-0.3.0.zip . -x '.*')
+rm -f tell-0.4.0.zip && (cd dist && zip -qrX ../tell-0.4.0.zip . -x '.*')
 ```
 
 Never upload `dist.pem` or `dist.crx`. The store signs the extension with its own key.
