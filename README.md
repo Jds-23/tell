@@ -2,7 +2,7 @@
 
 **Tell scans every $cashtag post on X** and shows who has sold that token to the post's readers since it went up. Spot the tell before you buy: every shill post is a bluff. A Chrome extension puts a pill on each X post with a Solana $cashtag or token address. Click it and a side panel shows, from CoinGecko onchain data, who has sold since the post and how many of the people who bought since are losing money. If you still want the token, you can buy it from the same panel with your own wallet, through Jupiter.
 
-🎥 Demo video: *coming soon* · 🌐 Live: [gettell.fun](https://gettell.fun) (try it without installing at [`/try`](https://gettell.fun/try)) · 🧩 Extension: [`tell-extension.zip`](https://gettell.fun/tell-extension.zip)
+🎥 Demo video: [youtu.be/aZCPIR2XlGA](https://youtu.be/aZCPIR2XlGA) · 🌐 Live: [gettell.fun](https://gettell.fun) (try it without installing at [`/try`](https://gettell.fun/try)) · 🧩 Extension: [`tell-extension.zip`](https://gettell.fun/tell-extension.zip)
 
 Built for the Long Tail hackathon (CoinGecko × Superteam), Consumer track.
 
