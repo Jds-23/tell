@@ -30,13 +30,18 @@ async function waitFor<T>(get: () => T | null | undefined, ms: number): Promise<
 
 const statusId = (url: string) => url.match(/\/status\/(\d{15,20})/)?.[1] ?? null;
 
-/** The post's own <article> on this page (its timestamp links to it), not one that only quotes it. */
+/** The post's own <article> on this page: its first status link is the post (as in content.ts postUrl),
+ *  so an article that only quotes the post doesn't count. */
 function findArticle(postUrl: string): HTMLElement | null {
   const id = statusId(postUrl);
   if (!id) return null;
-  for (const a of document.querySelectorAll<HTMLAnchorElement>(`article a[href*="/status/${id}"]`)) {
-    if (!new RegExp(`/status/${id}$`).test(a.getAttribute("href") ?? "") || !a.querySelector("time")) continue;
-    return a.closest("article");
+  for (const article of document.querySelectorAll<HTMLElement>("article")) {
+    for (const a of article.querySelectorAll<HTMLAnchorElement>('a[href*="/status/"]')) {
+      const m = a.getAttribute("href")!.match(/^\/[^/]+\/status\/(\d{15,20})/);
+      if (!m) continue;
+      if (m[1] === id) return article;
+      break;
+    }
   }
   return null;
 }
@@ -48,14 +53,17 @@ function pngFile(dataUrl: string): File {
   return new File([bytes], "tell-check.png", { type: "image/png" });
 }
 
-/** The open composer's text box, in the modal if there is one. */
+/** The open composer's text box, in the modal if there is one. data-testid first, then plain markup. */
 const editor = () =>
   document.querySelector<HTMLElement>('[role="dialog"] [data-testid="tweetTextarea_0"]') ??
-  document.querySelector<HTMLElement>('[data-testid="tweetTextarea_0"]');
+  document.querySelector<HTMLElement>('[data-testid="tweetTextarea_0"]') ??
+  document.querySelector<HTMLElement>('[role="dialog"] [contenteditable="true"]') ??
+  document.querySelector<HTMLElement>('[contenteditable="true"][role="textbox"]');
 
 const composerRoot = (ed: HTMLElement) => ed.closest<HTMLElement>('[role="dialog"]') ?? document;
 
-const hasAttachment = (scope: ParentNode) => !!scope.querySelector('[data-testid="attachments"] img, [data-testid="attachments"] [style*="blob:"]');
+const hasAttachment = (scope: ParentNode) =>
+  !!scope.querySelector('[data-testid="attachments"] img, [data-testid="attachments"] [style*="blob:"], img[src^="blob:"]');
 
 /** Puts the card in the composer: through X's file input, else as a paste. true once X shows it. */
 async function attach(ed: HTMLElement, png: string): Promise<boolean> {
@@ -110,17 +118,20 @@ export async function compose(job: ShareJob): Promise<ComposeReply> {
   return quoteFrom(article, job);
 }
 
+/** "Quote" in the open Repost menu: X's compose link, else the menu item labelled Quote. */
+function quoteItem(): HTMLElement | null {
+  const link = document.querySelector<HTMLElement>('[role="menu"] a[href*="/compose/post"], [role="menuitem"][href*="/compose/post"]');
+  if (link) return link;
+  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.trim() === "Quote") ?? null;
+}
+
 async function quoteFrom(article: HTMLElement, job: ShareJob): Promise<ComposeReply> {
   article.scrollIntoView({ block: "center" });
-  const rt = article.querySelector<HTMLElement>('[data-testid="retweet"], [data-testid="unretweet"]');
+  const rt = article.querySelector<HTMLElement>(
+    '[data-testid="retweet"], [data-testid="unretweet"], button[aria-label*="Repost" i], button[aria-label*="Retweet" i]',
+  );
   rt?.click();
-  const quote = rt
-    ? await waitFor(
-        () =>
-          document.querySelector<HTMLElement>('[role="menu"] a[href*="/compose/post"], [role="menuitem"][href*="/compose/post"]'),
-        3000,
-      )
-    : null;
+  const quote = rt ? await waitFor(quoteItem, 3000) : null;
   if (!quote) {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); // close a half-open menu
     return goTo(intentUrl(job), job, "intent");
