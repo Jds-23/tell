@@ -2,7 +2,7 @@
 
 **Tell scans every $cashtag post on X** and shows who has sold that token to the post's readers since it went up. Spot the tell before you buy: every shill post is a bluff. A Chrome extension puts a pill on each X post with a Solana $cashtag or token address. Click it and a side panel shows, from CoinGecko onchain data, who has sold since the post and how many of the people who bought since are losing money. If you still want the token, you can buy it from the same panel with your own wallet, through Jupiter.
 
-🎥 Demo video: *coming soon* · 🌐 Live: [tell.joydeepsingha68.workers.dev](https://tell.joydeepsingha68.workers.dev) (try it without installing at [`/try`](https://tell.joydeepsingha68.workers.dev/try)) · 🧩 Extension: [`tell-extension.zip`](https://tell.joydeepsingha68.workers.dev/tell-extension.zip)
+🎥 Demo video: *coming soon* · 🌐 Live: [gettell.fun](https://gettell.fun) (try it without installing at [`/try`](https://gettell.fun/try)) · 🧩 Extension: [`tell-extension.zip`](https://gettell.fun/tell-extension.zip)
 
 Built for the Long Tail hackathon (CoinGecko × Superteam), Consumer track.
 
@@ -23,7 +23,7 @@ A reader buys straight from a post without seeing who is on the other side of th
 - **A plain verdict.** *High risk*, *Be careful* or *Looks okay*, with the reasons in one line each: "7 in 10 people who bought since this post are losing money", "Wallets that bought cheaper, before this post, sold $48k to buyers since", "The creator can freeze your tokens".
 - **Buy or sell from the panel.** Jupiter builds the swap, your own wallet signs it, and the tokens land in your wallet. On a red verdict the button reads **Buy anyway** and asks you to confirm you read who's selling.
 - **My bags.** Every token the connected wallet holds, with average buy price, worth and profit, and 25% / 50% / All sell buttons.
-- **No install needed to try it.** [`/try`](https://tell.joydeepsingha68.workers.dev/try) draws real X posts with Tell pills on them, and checks any x.com link you paste. No wallet or X login.
+- **No install needed to try it.** [`/try`](https://gettell.fun/try) draws real X posts with Tell pills on them, and checks any x.com link you paste. No wallet or X login.
 
 ## How it works
 
