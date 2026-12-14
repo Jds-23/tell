@@ -7,7 +7,7 @@ import { DEMO_POSTS } from "./try-demo/index.ts";
 import { getPost, POST_CARD_CSS, renderPostCard, type TryPost } from "./tryPost.ts";
 import client from "./tryPage.client.js?raw";
 
-const REPO = "https://github.com/Jds-23/exit-check";
+const REPO = "https://github.com/Jds-23/tell";
 
 /** Saved demos in the order the page shows them: red, picker, yellow, green, picker. Unlisted files go last. */
 const DEMO_ORDER = ["2127050680779038921", "2131857354627195220", "2131066446184657232", "2130997205280690566", "2130276403182506182"];

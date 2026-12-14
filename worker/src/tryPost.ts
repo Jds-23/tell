@@ -37,7 +37,7 @@ const MAX_ENTRIES = 200;
 // Cache API is a no-op on workers.dev, so keep a small per-isolate memory cache.
 const mem = new Map<string, { at: number; post: TryPost | null }>();
 
-const X_USER_AGENT = "Tell/1.0 (+https://github.com/Jds-23/exit-check)";
+const X_USER_AGENT = "Tell/1.0 (+https://github.com/Jds-23/tell)";
 
 export const POST_ID = /^\d{1,40}$/;
 
