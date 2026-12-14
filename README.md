@@ -1,6 +1,6 @@
 ![Tell](docs/assets/readme-header.png)
 
-**Spot the tell before you buy.** Every shill post is a bluff, and Tell shows who's selling to you. A Chrome extension puts a pill on X posts that mention a Solana token. Click it and a side panel shows, from CoinGecko onchain data, who has sold since the post and how many of the people who bought since are losing money. If you still want the token, you can buy it from the same panel with your own wallet, through Jupiter.
+**Tell scans every $cashtag post on X** and shows who has sold that token to the post's readers since it went up. Spot the tell before you buy: every shill post is a bluff. A Chrome extension puts a pill on each X post with a Solana $cashtag or token address. Click it and a side panel shows, from CoinGecko onchain data, who has sold since the post and how many of the people who bought since are losing money. If you still want the token, you can buy it from the same panel with your own wallet, through Jupiter.
 
 🎥 Demo video: *coming soon* · 🌐 Live: [tell.joydeepsingha68.workers.dev](https://tell.joydeepsingha68.workers.dev) (try it without installing at [`/try`](https://tell.joydeepsingha68.workers.dev/try)) · 🧩 Extension: [`tell-extension.zip`](https://tell.joydeepsingha68.workers.dev/tell-extension.zip)
 
@@ -18,7 +18,7 @@ A reader buys straight from a post without seeing who is on the other side of th
 
 ## Solution
 
-- **A pill on every token in a post.** Tell reads the post's contract address, or its $cashtag. If several Solana tokens share a ticker, Tell doesn't guess: you pick the one you meant (biggest first), and there is no buy button until you do.
+- **Scans every $cashtag post.** Tell reads each post's $cashtag or contract address and puts a pill on it. If several Solana tokens share a ticker, Tell doesn't guess: you pick the one you meant (biggest first), and there is no buy button until you do.
 - **What happened since the post.** The panel shows how many people who bought since the post are losing money, how the price moved, and the biggest sellers, with whether each one bought cheaper, before the post went up.
 - **A plain verdict.** *High risk*, *Be careful* or *Looks okay*, with the reasons in one line each: "7 in 10 people who bought since this post are losing money", "Wallets that bought cheaper, before this post, sold $48k to buyers since", "The creator can freeze your tokens".
 - **Buy or sell from the panel.** Jupiter builds the swap, your own wallet signs it, and the tokens land in your wallet. On a red verdict the button reads **Buy anyway** and asks you to confirm you read who's selling.
