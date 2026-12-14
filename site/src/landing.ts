@@ -37,6 +37,15 @@ export function landingHtml(): string {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${BRAND.name} · ${BRAND.tagline}</title>
 <meta name="description" content="Tell shows who's selling a Solana token to you since the post you're reading on X. Live CoinGecko onchain data.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://gettell.fun/">
+<meta property="og:title" content="${BRAND.name} · ${BRAND.tagline}">
+<meta property="og:description" content="Tell scans every $cashtag post on X and shows who's selling that token to you. Live CoinGecko onchain data.">
+<meta property="og:image" content="https://gettell.fun/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Tell: scans every $cashtag post on X and shows who's selling to you.">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>${CSS}</style></head>
 <body><main>
