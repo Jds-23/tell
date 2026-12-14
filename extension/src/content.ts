@@ -11,6 +11,8 @@ declare const __BUILD__: string;
 const targetKey = (t: Target) => `${t.kind}:${t.value}`;
 
 import type { Selection, State, Target } from "./messages.ts";
+import type { ShareMsg } from "./messages.ts";
+import { compose, resumePending } from "./share.ts";
 const results = new Map<string, State>(); // key: target|since
 const waiters = new Map<string, Array<(s: State) => void>>();
 
@@ -232,6 +234,14 @@ function scan(rootNode: ParentNode) {
 }
 
 console.info(`[${BRAND.name}] active, build`, __BUILD__, "API:", __API__);
+
+// "Share result on X" from the side panel (via the background).
+chrome.runtime.onMessage.addListener((msg: ShareMsg, _sender, sendResponse) => {
+  if (msg?.type !== "share:compose") return;
+  compose(msg.job).then(sendResponse, (e) => sendResponse({ ok: false, error: String(e?.message ?? e) }));
+  return true;
+});
+resumePending();
 scan(document);
 new MutationObserver((muts) => {
   const touched = new Set<HTMLElement>();
