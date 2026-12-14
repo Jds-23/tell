@@ -70,7 +70,7 @@ let shown: Selection | undefined;
 function pick(ca: string) {
   if (!shown) return;
   const target = { kind: "ca" as const, value: ca };
-  const base = { key: `ca:${ca}|${shown.since}`, target, since: shown.since, postUrl: shown.postUrl };
+  const base = { key: `ca:${ca}|${shown.since}`, target, since: shown.since, postUrl: shown.postUrl, tabId: shown.tabId };
   chrome.storage.session.set({ selection: { ...base, state: { status: "loading" } } satisfies Selection });
   chrome.runtime.sendMessage({ type: "check", ca, since: shown.since }, (res: { ok: boolean; body: any } | undefined) => {
     const state: Selection["state"] =

@@ -1,6 +1,7 @@
 // Service worker: fetches from the Tell API (no CoinGecko key in the extension)
 // and drives the side panel.
-import type { BuyMsg, PageMsg, WalletJob, WalletMsg, WalletReply } from "./messages.ts";
+import type { BuyMsg, PageMsg, ShareJob, ShareMsg, ShareReply, WalletJob, WalletMsg, WalletReply } from "./messages.ts";
+import type { ComposeReply } from "./share.ts";
 declare const __API__: string;
 
 // Toolbar icon opens the side panel.
@@ -95,6 +96,39 @@ chrome.runtime.onMessageExternal.addListener((msg: PageMsg, sender, sendResponse
   }
 });
 
+// ---- Share result on X ----
+// The x.com tab the post was picked in opens the quote. If that tab is gone (or has no content script, e.g.
+// after an extension reload), a new tab opens on the post and its content script picks the job up from
+// storage.local. A page that navigates to finish answers later with share:done.
+let shareWaiting: ((r: ShareReply) => void) | null = null;
+const SHARE_TIMEOUT_MS = 45_000;
+
+function shareDone(r: ShareReply) {
+  const w = shareWaiting;
+  shareWaiting = null;
+  w?.(r);
+}
+
+async function shareQuote(m: Extract<ShareMsg, { type: "share:quote" }>, respond: (r: ShareReply) => void) {
+  shareDone({ ok: false, error: "Replaced by a newer share" });
+  shareWaiting = respond;
+  setTimeout(() => shareWaiting === respond && shareDone({ ok: false, error: "X took too long to open" }), SHARE_TIMEOUT_MS);
+  const job: ShareJob = { postUrl: m.postUrl, text: m.text, png: m.png };
+  if (m.tabId != null) {
+    try {
+      const tab = await chrome.tabs.update(m.tabId, { active: true });
+      if (tab?.windowId != null) await chrome.windows.update(tab.windowId, { focused: true });
+      const r: ComposeReply = await chrome.tabs.sendMessage(m.tabId, { type: "share:compose", job } satisfies ShareMsg);
+      if (!("pending" in r)) shareDone(r);
+      return;
+    } catch {
+      // tab closed or no content script: open the post in a new tab
+    }
+  }
+  await chrome.storage.local.set({ shareJob: { ...job, at: Date.now(), stage: "post" } });
+  await chrome.tabs.create({ url: m.postUrl, active: true }).catch((e) => shareDone({ ok: false, error: String(e?.message ?? e) }));
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "buy:quote") {
     const m = msg as Extract<BuyMsg, { type: "buy:quote" }>;
@@ -131,12 +165,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
+  if (msg?.type === "share:quote" && !sender.tab) {
+    shareQuote(msg as Extract<ShareMsg, { type: "share:quote" }>, sendResponse);
+    return true;
+  }
+
+  if (msg?.type === "share:done" && sender.tab) {
+    shareDone(msg.reply as ShareReply);
+    return;
+  }
+
   if (msg?.type === "select") {
     // sidePanel.open must run synchronously inside the click's message handler (user gesture).
     if (msg.open && sender.tab?.windowId != null) {
       chrome.sidePanel.open({ windowId: sender.tab.windowId }).catch(console.error);
     }
-    chrome.storage.session.set({ selection: msg.selection });
+    chrome.storage.session.set({ selection: { ...msg.selection, tabId: sender.tab?.id } });
     return;
   }
 
