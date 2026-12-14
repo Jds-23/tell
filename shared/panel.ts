@@ -10,11 +10,11 @@ const esc = (s: string) =>
 export const usd = (v: number) =>
   v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${(v / 1e3).toFixed(1)}k` : `$${Math.round(v)}`;
 
-const pct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(Math.abs(v) < 10 ? 1 : 0)}%`;
+export const pct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(Math.abs(v) < 10 ? 1 : 0)}%`;
 
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
-const ago = (since: number, asOf: number) => {
+export const ago = (since: number, asOf: number) => {
   const m = Math.max(1, Math.round((asOf - since) / 60));
   if (m < 60) return `${m} min`;
   const h = Math.round(m / 60);
@@ -82,18 +82,27 @@ export function renderAmbiguous(r: AmbiguousResult): string {
 </div>`;
 }
 
-/** Line chart of the price before and since the post, with a marker at the post. "" without enough data. */
-export function priceChart(r: CheckResult): string {
+export type Pt = [t: number, usd: number];
+
+/** The price line split at the post: `left` ends and `right` starts at the post; null without enough data. */
+export function chartSeries(r: CheckResult): { left: Pt[]; right: Pt[]; atPost: number; end: Pt; beforePct: number } | null {
   const raw = r.chart?.points ?? [];
   const before = raw.filter(([t]) => t < r.since);
   const after = raw.filter(([t]) => t > r.since && t < r.asOf);
-  if (!before.length || raw.length < 3) return "";
+  if (!before.length || raw.length < 3) return null;
   // Price at the post: the stat's own number, else the last close before it.
   const atPost = r.price.atPost ?? before[before.length - 1][1];
-  const post: [number, number] = [r.since, atPost];
-  const end: [number, number] = [r.asOf, r.price.now || (after.length ? after[after.length - 1][1] : atPost)];
+  const post: Pt = [r.since, atPost];
+  const end: Pt = [r.asOf, r.price.now || (after.length ? after[after.length - 1][1] : atPost)];
   const left = [...before, post];
-  const right = [post, ...after, end];
+  return { left, right: [post, ...after, end], atPost, end, beforePct: (atPost / left[0][1] - 1) * 100 };
+}
+
+/** Line chart of the price before and since the post, with a marker at the post. "" without enough data. */
+export function priceChart(r: CheckResult): string {
+  const series = chartSeries(r);
+  if (!series) return "";
+  const { left, right, atPost, end, beforePct } = series;
 
   const W = 308, H = 112, PX = 6, TOP = 22, BOT = 8;
   const all = [...left, ...right];
@@ -102,9 +111,8 @@ export function priceChart(r: CheckResult): string {
   if (hi === lo) (hi *= 1.01), (lo *= 0.99);
   const x = (t: number) => PX + ((t - t0) / (t1 - t0 || 1)) * (W - 2 * PX);
   const y = (v: number) => TOP + (1 - (v - lo) / (hi - lo)) * (H - TOP - BOT);
-  const path = (ps: [number, number][]) => ps.map(([t, v], k) => `${k ? "L" : "M"}${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join("");
+  const path = (ps: Pt[]) => ps.map(([t, v], k) => `${k ? "L" : "M"}${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join("");
 
-  const beforePct = (atPost / left[0][1] - 1) * 100;
   const sincePct = r.price.changePct;
   const dir = (v: number) => (v < 0 ? "down" : "up");
   const word = (v: number) => (v < 0 ? `fell ${Math.abs(Math.round(v))}%` : `rose ${Math.round(v)}%`);
