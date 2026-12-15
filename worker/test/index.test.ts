@@ -106,9 +106,19 @@ describe("analyze", () => {
     expect(r.verdict.headline).toBe("Almost everyone who bought since this post is losing money.");
   });
 
-  it("says too early to tell when there are few trades", () => {
+  it("gives a verdict with an early note when there are few trades", () => {
     const r = analyze(input([buy("a", 10, 1)]));
-    expect(r.verdict.level).toBe("unknown");
+    expect(r.verdict.level).toBe("green");
+    expect(r.verdict.headline).toBe("No warning signs so far, but it's early: only 1 trade since this post.");
+    expect(r.verdict.reasons).toEqual([]);
+  });
+
+  it("leads with a real warning on thin data and lists the early note", () => {
+    const info = { mintAuthority: false, freezeAuthority: false, honeypot: false, devHoldingPct: 20 };
+    const r = analyze(input([buy("a", 10, 1), buy("b", 10, 1)], { info }));
+    expect(r.verdict.level).toBe("yellow");
+    expect(r.verdict.headline).toBe("The creator still holds 20% of the supply.");
+    expect(r.verdict.reasons).toContain("Only 2 trades since this post, so the buyer and seller numbers are early.");
   });
 
   it("red-flags mint authority regardless of trade count", () => {

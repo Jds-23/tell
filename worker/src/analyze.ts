@@ -229,21 +229,26 @@ export function verdict(r: CheckResult): CheckResult["verdict"] {
     }
   }
 
+  // Few trades since the post: still give a verdict from the warnings we have, and say it's early.
   const thin = r.coverage.trades < 20 || count < 5;
+  const tradesText = `${r.coverage.trades} ${r.coverage.trades === 1 ? "trade" : "trades"}`;
   let level: Level;
   let headline: string;
   if (red.length) {
     level = "red";
     headline = red[0];
-  } else if (thin) {
-    level = "unknown";
-    headline = "Too early to tell: very few trades since this post.";
   } else if (yellow.length) {
     level = "yellow";
     headline = yellow[0];
   } else {
     level = "green";
-    headline = "No major warning signs since this post.";
+    headline = thin
+      ? `No warning signs so far, but it's early: only ${tradesText} since this post.`
+      : "No major warning signs since this post.";
   }
-  return { level, headline, reasons: [...red, ...yellow].filter((x) => x !== headline) };
+  const reasons = [...red, ...yellow].filter((x) => x !== headline);
+  if (thin && level !== "green") {
+    reasons.push(`Only ${tradesText} since this post, so the buyer and seller numbers are early.`);
+  }
+  return { level, headline, reasons };
 }
