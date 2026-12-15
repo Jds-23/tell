@@ -121,6 +121,14 @@ describe("analyze", () => {
     expect(r.verdict.reasons.join(" ")).not.toContain("Price is down");
   });
 
+  it("warns on an extreme price drop", () => {
+    const trades = Array.from({ length: 20 }, (_, k) => buy(`b${k}`, 100, 1));
+    const r = analyze(input(trades, { candleAtPost: 2.5 }));
+    expect(r.price.changePct).toBe(-60);
+    expect(r.verdict.level).toBe("yellow");
+    expect(r.verdict.headline).toBe("Price is down 60% since this post.");
+  });
+
   it("leads with a real warning on thin data and lists the early note", () => {
     const info = { mintAuthority: false, freezeAuthority: false, honeypot: false, devHoldingPct: 20 };
     const r = analyze(input([buy("a", 10, 1), buy("b", 10, 1)], { info }));
