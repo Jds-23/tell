@@ -232,7 +232,8 @@ export function verdict(r: CheckResult): CheckResult["verdict"] {
 
   // Few trades since the post: still give a verdict from the warnings we have, and say it's early.
   const thin = r.coverage.trades < 20 || count < 5;
-  const tradesText = `${r.coverage.trades} ${r.coverage.trades === 1 ? "trade" : "trades"}`;
+  const t = r.coverage.trades;
+  const early = t === 0 ? "no trades yet since this post" : `only ${t} ${t === 1 ? "trade" : "trades"} since this post`;
   let level: Level;
   let headline: string;
   if (red.length) {
@@ -244,12 +245,12 @@ export function verdict(r: CheckResult): CheckResult["verdict"] {
   } else {
     level = "green";
     headline = thin
-      ? `No warning signs so far, but it's early: only ${tradesText} since this post.`
+      ? `No warning signs so far, but it's early: ${early}.`
       : "No major warning signs since this post.";
   }
   const reasons = [...red, ...yellow].filter((x) => x !== headline);
   if (thin && level !== "green") {
-    reasons.push(`Only ${tradesText} since this post, so the buyer and seller numbers are early.`);
+    reasons.push(`It's early: ${early}, so the buyer and seller numbers may change.`);
   }
   return { level, headline, reasons };
 }
