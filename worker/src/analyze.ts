@@ -207,9 +207,8 @@ export function verdict(r: CheckResult): CheckResult["verdict"] {
     yellow.push(`Wallets that bought cheaper, before this post, sold ${usd(r.earlySellUsd)} since.`);
   }
 
-  if (r.price.changePct != null && r.price.changePct <= -30) {
-    yellow.push(`Price is down ${Math.round(-r.price.changePct)}% since this post.`);
-  }
+  // Price change since the post is shown in the stats and chart, not as a warning:
+  // most tokens drop after a post, so it fired on nearly everything.
   if (s.liquidityUsd != null) {
     const impact = sellImpactPct(500, s.liquidityUsd);
     if (impact >= 3) yellow.push(`Selling $500 would drop the price about ${Math.round(impact)}%.`);
