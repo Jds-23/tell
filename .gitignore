@@ -10,3 +10,5 @@ spike/out/
 *.crx
 *.zip
 .claude/worktrees
+.DS_Store
+deck/
