@@ -106,9 +106,40 @@ describe("analyze", () => {
     expect(r.verdict.headline).toBe("Almost everyone who bought since this post is losing money.");
   });
 
-  it("says too early to tell when there are few trades", () => {
+  it("gives a verdict with an early note when there are few trades", () => {
     const r = analyze(input([buy("a", 10, 1)]));
-    expect(r.verdict.level).toBe("unknown");
+    expect(r.verdict.level).toBe("green");
+    expect(r.verdict.headline).toBe("No warning signs so far, but it's early: only 1 trade since this post.");
+    expect(r.verdict.reasons).toEqual([]);
+  });
+
+  it("says no trades yet instead of 0 trades", () => {
+    const r = analyze(input([]));
+    expect(r.verdict.headline).toBe("No warning signs so far, but it's early: no trades yet since this post.");
+  });
+
+  it("does not warn on a price drop alone", () => {
+    const trades = Array.from({ length: 20 }, (_, k) => buy(`b${k}`, 100, 1));
+    const r = analyze(input(trades, { candleAtPost: 2 }));
+    expect(r.price.changePct).toBe(-50);
+    expect(r.verdict.level).toBe("green");
+    expect(r.verdict.reasons.join(" ")).not.toContain("Price is down");
+  });
+
+  it("warns on an extreme price drop", () => {
+    const trades = Array.from({ length: 20 }, (_, k) => buy(`b${k}`, 100, 1));
+    const r = analyze(input(trades, { candleAtPost: 2.5 }));
+    expect(r.price.changePct).toBe(-60);
+    expect(r.verdict.level).toBe("yellow");
+    expect(r.verdict.headline).toBe("Price is down 60% since this post.");
+  });
+
+  it("leads with a real warning on thin data and lists the early note", () => {
+    const info = { mintAuthority: false, freezeAuthority: false, honeypot: false, devHoldingPct: 20 };
+    const r = analyze(input([buy("a", 10, 1), buy("b", 10, 1)], { info }));
+    expect(r.verdict.level).toBe("yellow");
+    expect(r.verdict.headline).toBe("The creator still holds 20% of the supply.");
+    expect(r.verdict.reasons).toContain("It's early: only 2 trades since this post, so the buyer and seller numbers may change.");
   });
 
   it("red-flags mint authority regardless of trade count", () => {

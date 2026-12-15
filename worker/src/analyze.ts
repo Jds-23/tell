@@ -207,7 +207,8 @@ export function verdict(r: CheckResult): CheckResult["verdict"] {
     yellow.push(`Wallets that bought cheaper, before this post, sold ${usd(r.earlySellUsd)} since.`);
   }
 
-  if (r.price.changePct != null && r.price.changePct <= -30) {
+  // Most tokens drop after a post, so only an extreme drop is a warning; the rest shows in the stats and chart.
+  if (r.price.changePct != null && r.price.changePct <= -60) {
     yellow.push(`Price is down ${Math.round(-r.price.changePct)}% since this post.`);
   }
   if (s.liquidityUsd != null) {
@@ -229,21 +230,27 @@ export function verdict(r: CheckResult): CheckResult["verdict"] {
     }
   }
 
+  // Few trades since the post: still give a verdict from the warnings we have, and say it's early.
   const thin = r.coverage.trades < 20 || count < 5;
+  const t = r.coverage.trades;
+  const early = t === 0 ? "no trades yet since this post" : `only ${t} ${t === 1 ? "trade" : "trades"} since this post`;
   let level: Level;
   let headline: string;
   if (red.length) {
     level = "red";
     headline = red[0];
-  } else if (thin) {
-    level = "unknown";
-    headline = "Too early to tell: very few trades since this post.";
   } else if (yellow.length) {
     level = "yellow";
     headline = yellow[0];
   } else {
     level = "green";
-    headline = "No major warning signs since this post.";
+    headline = thin
+      ? `No warning signs so far, but it's early: ${early}.`
+      : "No major warning signs since this post.";
   }
-  return { level, headline, reasons: [...red, ...yellow].filter((x) => x !== headline) };
+  const reasons = [...red, ...yellow].filter((x) => x !== headline);
+  if (thin && level !== "green") {
+    reasons.push(`It's early: ${early}, so the buyer and seller numbers may change.`);
+  }
+  return { level, headline, reasons };
 }

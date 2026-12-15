@@ -43,8 +43,8 @@ flowchart LR
 
 1. **Find the token.** The content script reads the post's text and cashtags and picks a token: a contract address in the post first, else the ticker ([`pickToken`](shared/tickers.ts#L72)). A ticker is looked up with CoinGecko's pool search and ranked ([`rankCandidates`](worker/src/resolve.ts#L29), [`decide`](worker/src/resolve.ts#L70)); see [Matching a ticker to a token](#matching-a-ticker-to-a-token). The post's time comes from its ID.
 2. **Fetch since the post.** The worker pulls every trade since the post time, the average buy price of each seller (top traders, then wallet PnL), the price at the minute of the post, and token info ([`fetchCheck`](worker/src/fetchCheck.ts#L169)).
-3. **Analyze.** It counts buyers since the post who are underwater, the sellers and whether they bought before the post, and the price change ([`analyze`](worker/src/analyze.ts#L79)).
-4. **Verdict.** Mint or freeze authority, a likely honeypot, ≥70% of buyers underwater or early wallets selling ≥30% of the buy volume make it red; smaller signals make it yellow ([`verdict`](worker/src/analyze.ts#L182)). Every line is listed under [Verdict](#verdict).
+3. **Analyze.** It counts buyers since the post who are underwater, the sellers and whether they bought before the post, and the price change ([`analyze`](worker/src/analyze.ts#L80)).
+4. **Verdict.** Mint or freeze authority, a likely honeypot, ≥70% of buyers underwater or early wallets selling ≥30% of the buy volume make it red; smaller signals make it yellow, and few trades since the post never hides them ([`verdict`](worker/src/analyze.ts#L184)). Every line is listed under [Verdict](#verdict).
 5. **Buy.** The worker gets a Jupiter order for the connected wallet and shows how far its price is over CoinGecko's ([`quote`](worker/src/buy.ts#L203)). Wallets don't inject into extension pages, so signing happens on a small page the worker serves at `/wallet`. The signed transaction goes to Jupiter through [`execute`](worker/src/buy.ts#L292). The worker holds no keys or funds.
 
 ## Warnings and messages
@@ -78,14 +78,15 @@ Pill labels ([`LEVEL_LABEL`](shared/panel.ts#L27)), used on the X pill and in th
 | red | "Wallets that bought cheaper, before this post, sold $Y to buyers since." | Early wallets sold ≥ $1,000 and ≥ 30% of buy volume since the post |
 | yellow ("Be careful") | Same buyers line as above | ≥ 10 buyers and 40–70% underwater |
 | yellow | "Wallets that bought cheaper, before this post, sold $Y since." | Early wallets sold ≥ $1,000 but < 30% of buy volume |
-| yellow | "Price is down X% since this post." | Price down ≥ 30% since the post |
+| yellow | "Price is down X% since this post." | Price down ≥ 60% since the post |
 | yellow | "Selling $500 would drop the price about X%." | Estimated impact of a $500 sell into the main pool ≥ 3% |
 | yellow | "The creator still holds X% of the supply." | Creator holds ≥ 10% |
 | yellow | "Another $TICKER token is a similar size (Xx smaller). Make sure this is the one you mean." | Lookalike at 3 ≤ ratio < 5 |
-| unknown ("Not enough data") | "Too early to tell: very few trades since this post." | No red reasons, and < 20 trades or < 5 buyers since the post |
+| info (any level) | "It's early: only N trades since this post, so the buyer and seller numbers may change." ("no trades yet" when N is 0) | < 20 trades or < 5 buyers since the post, with a red or yellow reason (listed under the verdict, never the headline) |
 | green ("Looks okay") | "No major warning signs since this post." | No red or yellow reasons, and enough trades |
+| green ("Looks okay") | "No warning signs so far, but it's early: only N trades since this post." ("no trades yet" when N is 0) | No red or yellow reasons, and < 20 trades or < 5 buyers since the post |
 
-- **Headline.** Any red reason makes the level red and the first red reason the headline (the close lookalike is put first, so it leads). Otherwise thin data gives "unknown", then the first yellow reason gives yellow, else green. Every other red and yellow reason is listed under the verdict; a thin check still lists its yellow reasons.
+- **Headline.** Any red reason makes the level red and the first red reason the headline (the close lookalike is put first, so it leads). Otherwise the first yellow reason gives yellow, else green. Few trades since the post never hides a warning: the level still comes from the reasons, and the early note is added under the verdict so the user can weigh it. Every other red and yellow reason is listed under the verdict. Most tokens drop after a post, so a price drop is a warning only at 60% or more; smaller moves show in the stats row and the chart.
 - **Red needs an ack to buy.** The buy button reads "Buy anyway" ("Try again anyway" after a failure) and stays disabled until the user ticks "I read who's selling".
 
 ### Errors
@@ -123,7 +124,7 @@ The CoinGecko and Jupiter keys stay in the worker. The extension and `/try` neve
 
 ## Tests
 
-152 worker tests in 11 files (`cd worker && pnpm test`): ticker parsing and token picking, ticker resolution, the analysis and verdict, buy/sell quote parsing and Jupiter errors, holdings, the routes, and the `/try` and wallet pages. Post fixtures are real X embed data.
+179 worker tests in 13 files (`cd worker && pnpm test`): ticker parsing and token picking, ticker resolution, the analysis and verdict, buy/sell quote parsing and Jupiter errors, holdings, the routes, and the `/try` and wallet pages. Post fixtures are real X embed data.
 
 [`extension/dev/fixture.html`](extension/dev/fixture.html) fakes X's page, the Chrome APIs, a wallet and the buy responses, so the whole extension flow runs without logging in or spending SOL.
 
