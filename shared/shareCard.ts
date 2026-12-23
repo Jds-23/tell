@@ -1,6 +1,6 @@
 // Share card: a 1200×675 PNG of a check, for quoting the post on X. Drawn on a canvas in the page (side panel).
 import { BRAND, LEVEL_COLORS, MARK_SVG, TOKENS } from "./brand.ts";
-import { LEVEL_LABEL, ago, chartSeries, pct, type Pt } from "./panel.ts";
+import { LEVEL_LABEL, ago, chartSeries, pct, pctDir, type Pt } from "./panel.ts";
 import type { CheckResult } from "./types.ts";
 
 export const CARD_W = 1200;
@@ -224,7 +224,7 @@ export async function drawShareCard(r: CheckResult): Promise<Blob> {
     [
       "Price since this post",
       change == null ? "–" : pct(change),
-      change == null ? null : change < 0 ? "down" : "up",
+      change == null ? null : pctDir(change) || null,
       `${ago(r.since, r.asOf)} ago`,
     ],
     [

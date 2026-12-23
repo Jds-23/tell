@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { renderPanel } from "../../shared/panel.ts";
+import { renderPanel, pct, pctDir } from "../../shared/panel.ts";
 import type { CheckResult, Resolution } from "../../shared/types.ts";
 
 function check(resolution?: Resolution): CheckResult {
@@ -39,5 +39,13 @@ describe("renderPanel match note", () => {
   it("has no note when the post had an address", () => {
     const html = renderPanel(check({ via: "address", candidates: 1, confident: true }));
     expect(html).not.toContain('class="match"');
+  });
+});
+
+describe("percent changes", () => {
+  it("shows a flat price as 0.0% with no colour", () => {
+    expect([pct(-0.01), pct(0), pct(0.04)]).toEqual(["0.0%", "0.0%", "0.0%"]);
+    expect([pctDir(-0.01), pctDir(-0.2), pctDir(0.2)]).toEqual(["", "down", "up"]);
+    expect([pct(-0.2), pct(13)]).toEqual(["-0.2%", "+13%"]);
   });
 });

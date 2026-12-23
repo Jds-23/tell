@@ -104,7 +104,8 @@ export async function runCheck(params: URLSearchParams, ctx: Pick<ExecutionConte
         check.verdict = verdict(check); // re-run now that resolution (and any lookalike) is attached
         result = check;
       } else {
-        const alternatives = d.candidates.slice(0, 5).map((c) => ({ ca: c.ca, name: c.name, liquidityUsd: c.liquidityUsd }));
+        const real = d.candidates.filter((c) => !c.fake);
+        const alternatives = (real.length ? real : d.candidates).slice(0, 5).map((c) => ({ ca: c.ca, name: c.name, liquidityUsd: c.liquidityUsd }));
         result = {
           kind: "ambiguous",
           ticker: symbol,
