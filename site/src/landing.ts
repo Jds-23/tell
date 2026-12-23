@@ -1,5 +1,7 @@
-// The landing page: what Tell does, a button to /try, and the extension download.
+// The landing page: what Tell does, a button to /try, and the Chrome Web Store link.
 import { BRAND, BRAND_VARS, MARK_SVG } from "../../shared/brand.ts";
+
+const STORE_URL = "https://chromewebstore.google.com/detail/tell/alcogddicnpplccknncbgkedjlicdbkp";
 
 const CSS = `
 @font-face{font-family:'Google Sans Flex';src:url(/fonts/GoogleSansFlex.woff2) format('woff2');font-weight:1 1000;font-stretch:25% 151%;font-display:swap}
@@ -26,6 +28,11 @@ h2{margin:0;font-size:22px;line-height:28px;font-weight:600;letter-spacing:-.01e
 ol{margin:12px 0 0;padding-left:22px;display:grid;gap:6px}
 code{font:500 14px/20px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--page);padding:2px 6px;border-radius:6px}
 section .btn{margin-top:16px}
+details{margin-top:12px;font-size:14px;line-height:20px}
+summary{padding:12px 0;font-weight:600;cursor:pointer}
+summary:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:6px}
+details .note{margin-top:8px}
+.btn.small{height:44px;padding:0 20px;font-size:14px;background:var(--page);color:var(--ink)}
 footer{margin-top:40px;font-size:14px;line-height:20px;color:var(--label)}
 footer a{color:var(--ink)}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -54,21 +61,26 @@ export function landingHtml(): string {
 <p class="lede">Every shill post is a bluff. Someone bought early and needs you to buy so they can sell. Tell puts a pill on Solana tokens in X posts. Click it to see who has sold since the post, and how many buyers are already losing money.</p>
 <div class="cta">
   <a class="btn primary" href="/try">Try it now</a>
-  <a class="btn secondary" href="#extension">Get the extension</a>
+  <a class="btn secondary" href="${STORE_URL}" rel="noopener">Add to Chrome</a>
 </div>
 <p class="note">No install, no wallet, no X login needed to try it.</p>
 <figure><img src="/x-feed.jpg" width="2344" height="1466" alt="An X feed with a Tell pill on every $cashtag post (High risk, Be careful, Which one?), and Tell's side panel checking $mihao: Be careful, 7 in 10 people who bought since the post are losing money."></figure>
 <section id="extension">
   <h2>Get the extension</h2>
-  <p class="note">Tell for Chrome is waiting for Chrome Web Store review. Until then, load it yourself:</p>
-  <ol>
-    <li>Download and unzip <b>tell-extension.zip</b>.</li>
-    <li>Open <code>chrome://extensions</code> and turn on <b>Developer mode</b>.</li>
-    <li>Click <b>Load unpacked</b> and pick the unzipped folder.</li>
-    <li>Open any post on x.com that mentions a Solana token and click the pill.</li>
-  </ol>
-  <a class="btn primary" href="/tell-extension.zip" download>Download tell-extension.zip</a>
+  <p class="note">Tell is on the Chrome Web Store. Add it, then open any post on x.com that mentions a Solana token and click the pill.</p>
+  <a class="btn primary" href="${STORE_URL}" rel="noopener">Add to Chrome</a>
+  <details>
+    <summary>Install by hand (0.4.0)</summary>
+    <p class="note">This is a newer version than the one in the store. It adds My bags, selling, a price chart, picking between tokens that share a ticker, and share to X. If you have the store version, remove it or turn it off first, so you don't have two copies running.</p>
+    <ol>
+      <li>Download and unzip <b>tell-extension.zip</b>.</li>
+      <li>Open <code>chrome://extensions</code> and turn on <b>Developer mode</b>.</li>
+      <li>Click <b>Load unpacked</b> and pick the unzipped folder.</li>
+      <li>Open any post on x.com that mentions a Solana token and click the pill.</li>
+    </ol>
+    <a class="btn small" href="/tell-extension.zip" download>Download tell-extension.zip</a>
+  </details>
 </section>
-<footer>Onchain data by <a href="https://www.coingecko.com/en/api" rel="noopener">CoinGecko</a>. Swaps in the extension through <a href="https://jup.ag" rel="noopener">Jupiter</a>, signed by your own wallet. Not financial advice.</footer>
+<footer>Onchain data by <a href="https://www.coingecko.com/en/api" rel="noopener">CoinGecko</a>. Swaps in the extension through <a href="https://jup.ag" rel="noopener">Jupiter</a>, signed by your own wallet. Not financial advice. <a href="https://exit-check-api.joydeepsingha68.workers.dev/privacy">Privacy policy</a>.</footer>
 </main></body></html>`;
 }
