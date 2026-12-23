@@ -12,7 +12,7 @@ This updates the existing item. Don't create a new one.
 > **Deploy the updated privacy page before you submit.** The privacy policy, the dashboard answers and what the extension does must agree. A mismatch can get the item suspended.
 
 1. Deploy the API worker (`cd worker && pnpm run deploy`). Open https://exit-check-api.joydeepsingha68.workers.dev/privacy and check that it covers turning Tell on, automatic checks, My bags, selling and sharing. The page can be cached for up to an hour.
-2. Retake the screenshots (see [Graphics](#store-listing-tab)).
+2. Check that the screenshots still match the build (see [Graphics](#store-listing-tab)).
 3. Rebuild the zip:
 
    ```sh
@@ -74,10 +74,10 @@ Tell adds pills on x.com and twitter.com only. No Tell account, no ads, no analy
 
 **Graphics** (all in `extension/store/`):
 - Store icon (128×128): `../public/icons/icon-128.png`
-- Screenshots (1280×800). **All three show an older version. Retake them before submitting:**
-  - `screenshot-1-feed.png`: the pill says "Which token?" (now "Which one?"), and the panel has no Check / My bags tabs.
-  - `screenshot-2-check.png`: same old pill, no tabs, and no "Share result on X" button or price chart.
-  - `screenshot-3-which-token.png`: the old picker. The heading, list title and note have changed, and there are no tabs.
+- Screenshots (1280×800), captured on real X on 2026-12-23 with the 0.4.0 build. The feed and the panel are cropped and framed side by side; no numbers are edited.
+  - `screenshot-1-feed.png`: a feed of pills, with a "Be careful" check open.
+  - `screenshot-2-check.png`: a "High risk" check.
+  - `screenshot-3-which-token.png`: the token picker for $ZEC. **Retake it if pool sizes change:** the amounts CoinGecko reports for these tokens look too high.
   - Nothing shows My bags or selling yet. A fourth screenshot would cover them.
 - Small promo tile (440×280): `promo-small-440x280.png` (still matches)
 - Marquee: skip it.
