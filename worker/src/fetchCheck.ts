@@ -1,6 +1,6 @@
 import type { CheckResult, PriceChart } from "../../shared/types.ts";
 import { analyze, topSellerWallets, type RawTrade, type TraderStats } from "./analyze.ts";
-import { NATIVE, NOT_CHECKABLE, decide, rankCandidates, type Decision } from "./resolve.ts";
+import { NATIVE, NOT_CHECKABLE, decide, looksFake, rankCandidates, type Decision } from "./resolve.ts";
 
 const BASE = "https://pro-api.coingecko.com/api/v3";
 const NET = "solana";
@@ -231,6 +231,11 @@ export async function fetchCheck(cg: Cg, ca: string, since: number): Promise<Che
   const topPool = top
     ? { address: top.attributes.address as string, liquidityUsd: num(top.attributes.reserve_in_usd) ?? 0 }
     : null;
+  const buyers24h = num(top?.attributes?.transactions?.h24?.buyers);
+  const fakePool =
+    topPool && buyers24h != null && looksFake(topPool.liquidityUsd, buyers24h, Boolean(ta.coingecko_coin_id))
+      ? { liquidityUsd: topPool.liquidityUsd, buyers24h }
+      : null;
 
   // Second round: price at post + PnL for top sellers not covered by top traders.
   const missing = topSellerWallets(tradeSet.trades, ca, 5).filter((w) => !traders.has(w));
@@ -247,7 +252,7 @@ export async function fetchCheck(cg: Cg, ca: string, since: number): Promise<Che
     since,
     asOf,
     token: {
-      symbol: ta.symbol ?? "?",
+      symbol: String(ta.symbol ?? "?").replace(/^\$(?=.)/, ""), // shown as $SYMBOL
       name: ta.name ?? "",
       image: ta.image_url && ta.image_url !== "missing.png" ? ta.image_url : null,
       priceUsd: num(ta.price_usd) ?? 0,
@@ -259,6 +264,7 @@ export async function fetchCheck(cg: Cg, ca: string, since: number): Promise<Che
       devHoldingPct: num(ia.developer_holding_percentage),
     },
     topPool,
+    fakePool,
     candleAtPost: atPost,
     chart,
     trades: tradeSet.trades,

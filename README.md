@@ -41,10 +41,10 @@ flowchart LR
     WL -->|POST /buy/execute| W
 ```
 
-1. **Find the token.** The content script reads the post's text and cashtags and picks a token: a contract address in the post first, else the ticker ([`pickToken`](shared/tickers.ts#L72)). A ticker is looked up with CoinGecko's pool search and ranked ([`rankCandidates`](worker/src/resolve.ts#L29), [`decide`](worker/src/resolve.ts#L70)); see [Matching a ticker to a token](#matching-a-ticker-to-a-token). The post's time comes from its ID.
+1. **Find the token.** The content script reads the post's text and cashtags and picks a token: a contract address in the post first, else the ticker ([`pickToken`](shared/tickers.ts#L72)). A ticker is looked up with CoinGecko's pool search and ranked ([`rankCandidates`](worker/src/resolve.ts#L46), [`decide`](worker/src/resolve.ts#L95)); see [Matching a ticker to a token](#matching-a-ticker-to-a-token). The post's time comes from its ID.
 2. **Fetch since the post.** The worker pulls every trade since the post time, the average buy price of each seller (top traders, then wallet PnL), the price at the minute of the post, and token info ([`fetchCheck`](worker/src/fetchCheck.ts#L213)).
-3. **Analyze.** It counts buyers since the post who are underwater, the sellers and whether they bought before the post, and the price change ([`analyze`](worker/src/analyze.ts#L80)).
-4. **Verdict.** Mint or freeze authority, a likely honeypot, ≥70% of buyers underwater or early wallets selling ≥30% of the buy volume make it red; smaller signals make it yellow, and few trades since the post never hides them ([`verdict`](worker/src/analyze.ts#L184)). Every line is listed under [Verdict](#verdict).
+3. **Analyze.** It counts buyers since the post who are underwater, the sellers and whether they bought before the post, and the price change ([`analyze`](worker/src/analyze.ts#L81)).
+4. **Verdict.** Mint or freeze authority, a likely honeypot, ≥70% of buyers underwater or early wallets selling ≥30% of the buy volume make it red; smaller signals make it yellow, and few trades since the post never hides them ([`verdict`](worker/src/analyze.ts#L186)). Every line is listed under [Verdict](#verdict).
 5. **Buy.** The worker gets a Jupiter order for the connected wallet and shows how far its price is over CoinGecko's ([`quote`](worker/src/buy.ts#L203)). Wallets don't inject into extension pages, so signing happens on a small page the worker serves at `/wallet`. The signed transaction goes to Jupiter through [`execute`](worker/src/buy.ts#L292). The worker holds no keys or funds.
 
 ## Warnings and messages
@@ -53,11 +53,13 @@ Every message the check shows, and what triggers it. `$TICKER`, `N`, `X%`, `$Y` 
 
 ### Matching a ticker to a token
 
-Only when the post has no contract address. "Size" is a token's liquidity summed over its pools in CoinGecko's pool search (`/onchain/search/pools`, one page of 20 pools); ratio = top ÷ runner-up (runner-up at $0 counts as infinite). Rules in [`decide`](worker/src/resolve.ts#L70).
+Only when the post has no contract address. "Size" is a token's liquidity summed over its pools in CoinGecko's pool search (`/onchain/search/pools`, one page of 20 pools); ratio = top ÷ runner-up (runner-up at $0 counts as infinite). Rules in [`decide`](worker/src/resolve.ts#L95).
 
 | Condition | What the user sees | Text |
 |---|---|---|
 | Contract address in the post | That token's check, no match note | – |
+| A copycat: not listed on CoinGecko, claims ≥ $100k in pools, and over $100k per wallet that bought in the last day | Ranked last and not compared. Left out of the picker unless every token looks fake, in which case Tell asks | |
+| Biggest token isn't listed on CoinGecko, but another with ≥ $10k is | "Which one?" picker | As below |
 | Exactly one Solana token uses the ticker (any size) | Auto-pick | "No address in this post. Matched to the only $TICKER on Solana." |
 | Top ≥ $10k and ratio ≥ 5 | Auto-pick | "No address in this post. Matched to the biggest of N $TICKER tokens on Solana." |
 | Top ≥ $10k and 3 ≤ ratio < 5 | Auto-pick + yellow lookalike line | Match note as above, plus "Another $TICKER token is a similar size (Xx smaller). Make sure this is the one you mean." |
@@ -66,11 +68,12 @@ Only when the post has no contract address. "Size" is a token's liquidity summed
 
 ### Verdict
 
-Pill labels ([`LEVEL_LABEL`](shared/panel.ts#L27)), used on the X pill and in the panel. While loading the X pill reads "Checking…"; an ambiguous ticker reads "Which one?"; an error shows the brand name "Tell".
+Pill labels ([`LEVEL_LABEL`](shared/panel.ts#L31)), used on the X pill and in the panel. While loading the X pill reads "Checking…"; an ambiguous ticker reads "Which one?"; an error shows the brand name "Tell".
 
 | Level (pill) | Message | Condition |
 |---|---|---|
 | red ("High risk") | "Two $TICKER tokens are close in size: the other is only Xx smaller. Check the address before you buy." | Lookalike at 2 ≤ ratio < 3 (always listed first) |
+| red | "This may be a copycat: its pool claims $Y, but only N wallets bought it in the last day." | Same copycat test on the token's main pool |
 | red | "You may not be able to sell this token." | CoinGecko flags a honeypot |
 | red | "The creator can still create more of this token." | Mint authority set |
 | red | "The creator can freeze your tokens." | Freeze authority set |
@@ -91,7 +94,7 @@ Pill labels ([`LEVEL_LABEL`](shared/panel.ts#L27)), used on the X pill and in th
 
 ### Errors
 
-Shown in the panel under a "Couldn't check" pill ([`renderError`](shared/panel.ts#L201)).
+Shown in the panel under a "Couldn't check" pill ([`renderError`](shared/panel.ts#L205)).
 
 | Code | Message | Condition |
 |---|---|---|
@@ -111,11 +114,11 @@ On `/try`, a failed fetch to the worker shows "Couldn't reach Tell. Check your c
 
 | What Tell shows | CoinGecko endpoint | Code |
 |---|---|---|
-| Which token a $ticker means | `/onchain/search/pools` | [`resolveTicker`](worker/src/fetchCheck.ts#L43) |
-| Every trade since the post, with the wallet | `/onchain/networks/solana/tokens/{ca}/trades/range` | [`fetchSlice`](worker/src/fetchCheck.ts#L86) |
-| Each seller's average buy price (bought before the post?) | `/onchain/networks/solana/tokens/{ca}/top_traders` | [`fetchTopTraders`](worker/src/fetchCheck.ts#L116) |
-| Same, for sellers not in top traders | `/onchain/wallets/{address}/pnl` | [`fillFromWalletPnl`](worker/src/fetchCheck.ts#L135) |
-| Price at the minute of the post | `/onchain/networks/solana/pools/{pool}/ohlcv/minute` | [`candleClose`](worker/src/fetchCheck.ts#L153) |
+| Which token a $ticker means | `/onchain/search/pools` | [`resolveTicker`](worker/src/fetchCheck.ts#L29) |
+| Every trade since the post, with the wallet | `/onchain/networks/solana/tokens/{ca}/trades/range` | [`fetchSlice`](worker/src/fetchCheck.ts#L82) |
+| Each seller's average buy price (bought before the post?) | `/onchain/networks/solana/tokens/{ca}/top_traders` | [`fetchTopTraders`](worker/src/fetchCheck.ts#L113) |
+| Same, for sellers not in top traders | `/onchain/wallets/{address}/pnl` | [`fillFromWalletPnl`](worker/src/fetchCheck.ts#L131) |
+| Price at the minute of the post | `/onchain/networks/solana/pools/{pool}/ohlcv/minute` | [`candleClose`](worker/src/fetchCheck.ts#L151) |
 | Liquidity, mint/freeze authority, honeypot | `/onchain/networks/solana/tokens/{ca}` + `/info` | [`fetchCheck`](worker/src/fetchCheck.ts#L213) |
 | "% over market" on a buy | `/onchain/networks/solana/tokens/{ca}` | [`cgToken`](worker/src/buy.ts#L190) |
 | My bags: holdings, average buy, profit | `/onchain/wallets/{address}/balances` + `/pnl` | [`holdings`](worker/src/holdings.ts#L47) |
@@ -124,7 +127,7 @@ The CoinGecko and Jupiter keys stay in the worker. The extension and `/try` neve
 
 ## Tests
 
-181 worker tests in 13 files (`cd worker && pnpm test`): ticker parsing and token picking, ticker resolution, the analysis and verdict, buy/sell quote parsing and Jupiter errors, holdings, the routes, and the `/try` and wallet pages. Post fixtures are real X embed data.
+190 worker tests in 13 files (`cd worker && pnpm test`): ticker parsing and token picking, ticker resolution, the analysis and verdict, buy/sell quote parsing and Jupiter errors, holdings, the routes, and the `/try` and wallet pages. Post fixtures are real X embed data.
 
 [`extension/dev/fixture.html`](extension/dev/fixture.html) fakes X's page, the Chrome APIs, a wallet and the buy responses, so the whole extension flow runs without logging in or spending SOL.
 

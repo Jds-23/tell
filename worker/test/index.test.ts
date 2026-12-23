@@ -154,6 +154,16 @@ describe("analyze", () => {
   });
 });
 
+describe("verdict copycat", () => {
+  it("is red, first, when the pool size isn't believable", () => {
+    const r = analyze(input([buy("a", 100, 1)], { fakePool: { liquidityUsd: 162_024_503, buyers24h: 3 } }));
+    expect(r.verdict.level).toBe("red");
+    expect(r.verdict.headline).toBe("This may be a copycat: its pool claims $162.0M, but only 3 wallets bought it in the last day.");
+    const none = analyze(input([], { fakePool: { liquidityUsd: 1e6, buyers24h: 0 } }));
+    expect(none.verdict.headline).toContain("but nobody bought it in the last day.");
+  });
+});
+
 describe("verdict lookalike", () => {
   const HIGH = "Two $TOK tokens are close in size: the other is only 2.4x smaller. Check the address before you buy.";
   const CAUTION = "Another $TOK token is a similar size (3.6x smaller). Make sure this is the one you mean.";

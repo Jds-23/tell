@@ -19,7 +19,7 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
     return {
       get: async (k) => ({ [k]: store[k] }),
       set: async (o) => { const changes = {}; for (const k in o) { changes[k] = { newValue: o[k] }; store[k] = o[k]; } fire(changes); },
-      remove: async (k) => { delete store[k]; fire({ [k]: { newValue: undefined } }); },
+      remove: async (ks) => { for (const k of [ks].flat()) { delete store[k]; fire({ [k]: { newValue: undefined } }); } },
       onChanged: { addListener: (l) => listeners.push(l) },
     };
   };
@@ -27,6 +27,8 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
   // Dev toggles: ?mockcheck=1 canned check results (offline), ?buyfail=1 every execute fails (=once: first only,
   // =quote: quotes fail), ?nofunds=1 quotes with a taker get txError, ?quoteage=<ms> shortens the quote lifetime.
   const q = new URLSearchParams(location.search);
+  // ?consent=ask starts before the user has answered; otherwise Tell is on.
+  if (q.get('consent') === 'ask') local.remove('autoCheck'); else local.set({ autoCheck: true });
   if (q.get('quoteage')) window.EC_QUOTE_MAX_AGE_MS = Number(q.get('quoteage'));
   const later = (ms, v) => new Promise(r => setTimeout(() => r(v), ms));
   window.buyLog = [];
@@ -131,7 +133,7 @@ article{border:1px solid var(--feed-line);padding:12px 16px;margin:0 0 12px}a{co
 <!-- Toggle the feed between X's dark and light themes to check the badge on both. -->
 <button id="theme" type="button" onclick="this.textContent=document.documentElement.classList.toggle('x-light')?'Light X':'Dark X'">Dark X</button>
 <div id="feed"></div>
-<aside id="sidepanel"><nav id="tabs" role="tablist"><button type="button" role="tab" data-tab="check" aria-selected="true">Check</button><button type="button" role="tab" data-tab="bags" aria-selected="false">My bags</button></nav><div id="context"></div><div id="root"></div><div id="bags" hidden></div></aside>
+<aside id="sidepanel"><div id="consent" hidden></div><div id="app" hidden><nav id="tabs" role="tablist"><button type="button" role="tab" data-tab="check" aria-selected="true">Check</button><button type="button" role="tab" data-tab="bags" aria-selected="false">My bags</button></nav><div id="context"></div><div id="root"></div><div id="bags" hidden></div><footer id="foot"></footer></div></aside>
 <script>
   const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   const tweets = [

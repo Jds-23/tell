@@ -32,6 +32,7 @@ export interface AnalyzeInput {
     devHoldingPct: number | null;
   };
   topPool: { address: string; liquidityUsd: number } | null;
+  fakePool?: { liquidityUsd: number; buyers24h: number } | null;
   candleAtPost: number | null; // close of the 1m candle at post time
   chart?: PriceChart | null;
   trades: RawTrade[];
@@ -165,6 +166,7 @@ export function analyze(i: AnalyzeInput): CheckResult {
       ...i.info,
       liquidityUsd: i.topPool?.liquidityUsd ?? null,
       topPool: i.topPool?.address ?? null,
+      fakePool: i.fakePool ?? null,
     },
     verdict: { level: "unknown", headline: "", reasons: [] },
   };
@@ -186,6 +188,10 @@ export function verdict(r: CheckResult): CheckResult["verdict"] {
   const yellow: string[] = [];
   const s = r.safety;
 
+  if (s.fakePool) {
+    const n = s.fakePool.buyers24h;
+    red.push(`This may be a copycat: its pool claims ${usd(s.fakePool.liquidityUsd)}, but ${n === 0 ? "nobody" : `only ${n} ${n === 1 ? "wallet" : "wallets"}`} bought it in the last day.`);
+  }
   if (s.honeypot) red.push("You may not be able to sell this token.");
   if (s.mintAuthority) red.push("The creator can still create more of this token.");
   if (s.freezeAuthority) red.push("The creator can freeze your tokens.");

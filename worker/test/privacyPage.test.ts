@@ -21,6 +21,12 @@ describe("privacy page", () => {
     expect(html).toContain("including the Limited Use requirements");
   });
 
+  it("says 0.4.0 asks first and can be turned off", () => {
+    const html = privacyPageHtml();
+    expect(html).toContain("From version 0.4.0, Tell asks before it sends anything");
+    expect(html).toContain("turn it off at any time");
+  });
+
   it("covers My bags, sharing and who data is passed to", () => {
     const html = privacyPageHtml();
     expect(html).toContain("When you open My bags with a wallet connected:");

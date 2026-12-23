@@ -61,6 +61,7 @@ export interface CheckResult {
     devHoldingPct: number | null;
     liquidityUsd: number | null;
     topPool: string | null;
+    fakePool?: { liquidityUsd: number; buyers24h: number } | null; // the main pool's size isn't believable
   };
   verdict: { level: Level; headline: string; reasons: string[] };
 }

@@ -9,12 +9,10 @@ This updates the existing item. Don't create a new one.
 
 ## Update steps
 
-> **Open question: consent.** 0.4.0 sends tickers from posts automatically but never says so inside the extension. Google's user data FAQ asks for disclosure and consent in the product itself. Decide this before submitting; adding it means a new zip and new `storage` text.
-
 > **Deploy the updated privacy page before you submit.** The privacy policy, the dashboard answers and what the extension does must agree. A mismatch can get the item suspended.
 
-1. Deploy the API worker (`cd worker && pnpm run deploy`). Open https://exit-check-api.joydeepsingha68.workers.dev/privacy and check that it covers automatic checks, My bags, selling and sharing. The page can be cached for up to an hour.
-2. Retake the screenshots (see [Graphics](#store-listing-tab)).
+1. Deploy the API worker (`cd worker && pnpm run deploy`). Open https://exit-check-api.joydeepsingha68.workers.dev/privacy and check that it covers turning Tell on, automatic checks, My bags, selling and sharing. The page can be cached for up to an hour.
+2. Check that the screenshots still match the build (see [Graphics](#store-listing-tab)).
 3. Rebuild the zip:
 
    ```sh
@@ -43,7 +41,7 @@ Every shill has a tell. Click a token pill on X to see who's selling it to you, 
 ```
 Tell shows who has been selling a Solana token since a post on X mentioned it. Spot the tell before you buy.
 
-Tell puts a pill on posts on X that have a $ticker or Solana address. It checks them automatically as they come near your screen, and the pill shows the result, such as High risk, Be careful or Looks okay. If several tokens fit, it says Which one?
+Tell puts a pill on posts on X that have a $ticker or Solana address. Once you turn it on, it checks them automatically as they come near your screen, and the pill shows the result, such as High risk, Be careful or Looks okay. If several tokens fit, it says Which one?
 
 Click a pill and the side panel shows, for that post:
 • How many people who bought since the post are now losing money (from a sample of trades when a token is busy)
@@ -62,7 +60,9 @@ You approve every buy and sell in your wallet. Tell never sees your private keys
 
 Share result on X opens a quote of the post with the result filled in. You read it and press Post yourself.
 
-What Tell sends: for each check, the token's ticker or address and the time of the post go to Tell's server. If you connect a wallet, its public address is sent to show your holdings and get quotes, along with the amounts you pick and the swaps you sign. Once you pick an amount, Tell also gets quotes for the next tokens you view. The post's text and author are not sent.
+Tell asks before it sends anything, and you can turn it off at any time.
+
+What Tell sends once it is on: for each check, the token's ticker or address and the time of the post go to Tell's server. If you connect a wallet, its public address is sent to show your holdings and get quotes, along with the amounts you pick and the swaps you sign. Once you pick an amount, Tell also gets quotes for the next tokens you view. The post's text and author are not sent.
 
 Onchain data from CoinGecko. Swaps through Jupiter. Tell can check posts from the last 30 days.
 
@@ -74,10 +74,10 @@ Tell adds pills on x.com and twitter.com only. No Tell account, no ads, no analy
 
 **Graphics** (all in `extension/store/`):
 - Store icon (128×128): `../public/icons/icon-128.png`
-- Screenshots (1280×800). **All three show an older version. Retake them before submitting:**
-  - `screenshot-1-feed.png`: the pill says "Which token?" (now "Which one?"), and the panel has no Check / My bags tabs.
-  - `screenshot-2-check.png`: same old pill, no tabs, and no "Share result on X" button or price chart.
-  - `screenshot-3-which-token.png`: the old picker. The heading, list title and note have changed, and there are no tabs.
+- Screenshots (1280×800). **Retake all three before submitting.** They were captured on 2026-12-23, before Tell learned to spot copycats: the feed shows $STONK and $CATE as "Looks okay" because it checked copycat tokens, and the picker lists $ZEC copycats.
+  - `screenshot-1-feed.png`: a feed of pills, with a check open.
+  - `screenshot-2-check.png`: a "High risk" check.
+  - `screenshot-3-which-token.png`: the "Which one?" token picker, on a ticker that still asks ($MASK did on 2026-12-23).
   - Nothing shows My bags or selling yet. A fourth screenshot would cover them.
 - Small promo tile (440×280): `promo-small-440x280.png` (still matches)
 - Marquee: skip it.
@@ -99,15 +99,15 @@ Tell helps people on X decide what to do about Solana tokens mentioned in posts.
 | Field | Text |
 |---|---|
 | sidePanel | `Shows the token check for the post the user picked, with the buy box and share button, and the My bags tab with the user's holdings and sell buttons.` |
-| storage | `For the browser session: the post the user last clicked or hovered (link, time, token, tab and check result) and their wallet's public address, so the side panel can show them. Kept on the device: the name of the wallet app they last used, and whether My bags hides tiny balances. When the user shares a result and X has to load a page first, the post link, text and image are kept until that page picks them up. If it never does, they are deleted the next time X loads after a minute has passed.` |
-| Host permission (exit-check-api.joydeepsingha68.workers.dev) | `Tell's own API. The extension calls it for token checks, the holdings of the wallet the user connected, and buy and sell quotes, and to submit swaps the user signed. Tell's page for connecting a wallet and signing is on the same host and passes the result back to the extension. The extension makes no API calls to any other host. Token logos in the side panel load as images from the address CoinGecko gives.` |
-| Content script on x.com / twitter.com | `Finds Solana token tickers and addresses in posts, adds a pill next to them, and requests a check when a post comes on or near the screen. Only when the user presses "Share result on X", it opens X's quote box for that post and fills in the result text and image. It never presses Post.` |
+| storage | `For the browser session: the post the user last clicked or hovered (link, time, token, tab and check result) and their wallet's public address, so the side panel can show them. Kept on the device: whether the user turned Tell on, the name of the wallet app they last used, and whether My bags hides tiny balances. When the user shares a result and X has to load a page first, the post link, text and image are kept until that page picks them up. If it never does, they are deleted the next time X loads after a minute has passed.` |
+| Host permission (exit-check-api.joydeepsingha68.workers.dev) | `Tell's own API. Only after the user turns Tell on, the extension calls it for token checks, the holdings of the wallet the user connected, and buy and sell quotes, and to submit swaps the user signed. Tell's page for connecting a wallet and signing is on the same host and passes the result back to the extension. The extension makes no API calls to any other host. Token logos in the side panel load as images from the address CoinGecko gives.` |
+| Content script on x.com / twitter.com | `Finds Solana token tickers and addresses in posts, adds a pill next to them, and, once the user has turned Tell on, requests a check when a post comes on or near the screen. Only when the user presses "Share result on X", it opens X's quote box for that post and fills in the result text and image. It never presses Post.` |
 
 **Are you using remote code?** No, I am not using remote code.
 
 **Data usage.** Tick these:
 - ☑ **Financial and payment information**: the connected wallet's public address, the holdings and profit looked up for it, buy and sell amounts, and the swaps the user signs.
-- ☑ **Website content**: the ticker or address found in a post, and the post's time. This is sent automatically for posts on or near the screen, not only for posts the user clicks.
+- ☑ **Website content**: the ticker or address found in a post, and the post's time. After the user agrees, this is sent automatically for posts on or near the screen, not only for posts the user clicks.
 - ☑ **Web history**: ticked as a precaution. Tell sends no page addresses or post links, but automatic checks show which tokens appeared in posts near the user's screen.
 - ☑ **Location**: Cloudflare's request logs can include the user's IP address, for up to 7 days. Tell doesn't use it to locate anyone.
 

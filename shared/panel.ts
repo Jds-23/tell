@@ -10,7 +10,11 @@ const esc = (s: string) =>
 export const usd = (v: number) =>
   v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${(v / 1e3).toFixed(1)}k` : `$${Math.round(v)}`;
 
-export const pct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(Math.abs(v) < 10 ? 1 : 0)}%`;
+/** Rounds to 0.0%: neither up nor down. */
+const flat = (v: number) => Math.abs(v) < 0.05;
+export const pct = (v: number) => (flat(v) ? "0.0%" : `${v > 0 ? "+" : ""}${v.toFixed(Math.abs(v) < 10 ? 1 : 0)}%`);
+/** Chip colour for a change; "" (no colour) when flat. */
+export const pctDir = (v: number): "up" | "down" | "" => (flat(v) ? "" : v < 0 ? "down" : "up");
 
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
@@ -114,7 +118,7 @@ export function priceChart(r: CheckResult): string {
   const path = (ps: Pt[]) => ps.map(([t, v], k) => `${k ? "L" : "M"}${x(t).toFixed(1)} ${y(v).toFixed(1)}`).join("");
 
   const sincePct = r.price.changePct;
-  const dir = (v: number) => (v < 0 ? "down" : "up");
+  const dir = pctDir;
   const word = (v: number) => (v < 0 ? `fell ${Math.abs(Math.round(v))}%` : `rose ${Math.round(v)}%`);
   const label = `Price ${word(beforePct)} in the ${ago(t0, r.since)} before the post${sincePct == null ? "" : `, ${word(sincePct)} since`}.`;
   const px = x(r.since);
@@ -166,7 +170,7 @@ export function renderPanel(r: CheckResult, slot = ""): string {
   </section>
   ${slot}
   <section class="stats">
-    <div><span class="k">Price since this post</span><span class="v num"${change == null ? "" : ` data-dir="${change < 0 ? "down" : "up"}"`}>${change == null ? "–" : pct(change)}</span><span class="s">${ago(r.since, r.asOf)} ago</span></div>
+    <div><span class="k">Price since this post</span><span class="v num"${change == null ? "" : ` data-dir="${pctDir(change)}"`}>${change == null ? "–" : pct(change)}</span><span class="s">${ago(r.since, r.asOf)} ago</span></div>
     <div><span class="k">People who bought since</span><span class="v">${buyersLine}</span></div>
   </section>
   ${priceChart(r)}
@@ -338,7 +342,7 @@ function bagCard(r: BagRow, pnlLoaded: boolean): string {
   <p class="buy-status done"><span class="ok">Sold all ✓</span>${link}</p></section>`;
   }
   const p = pnlPct(h);
-  const dir = p == null ? "" : p >= 0 ? "up" : "down";
+  const dir = p == null ? "" : pctDir(p);
   const busy = SELL_BUSY[r.phase];
   const locked = r.phase === "signing" || r.phase === "sending";
   const chips = SELL_PCTS.map(
@@ -395,7 +399,7 @@ export function renderBags(v: BagsView): string {
   const t = totals(live);
   const head = `<div class="stats">
     <div><span class="k">Worth now${v.sol ? ` · plus ${compact(uiAmount(v.sol.raw, 9))} SOL` : ""}</span><span class="v num">$${compact(t.valueUsd)}</span></div>
-    <div><span class="k">Profit</span><span class="v num"${t.pct != null ? ` data-dir="${t.pct >= 0 ? "up" : "down"}"` : ""}>${t.pct != null ? pct(t.pct) : "–"}</span></div>
+    <div><span class="k">Profit</span><span class="v num"${t.pct != null ? ` data-dir="${pctDir(t.pct)}"` : ""}>${t.pct != null ? pct(t.pct) : "–"}</span></div>
   </div>`;
   // A card being sold, or just sold, stays on screen whatever its value.
   const busy = (r: BagRow) => r.soldOut || r.pct != null || r.phase !== "idle";
