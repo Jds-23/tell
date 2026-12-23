@@ -11,6 +11,6 @@ export default defineConfig({
 		workersDev: true,
 		// /try lives in the API worker, which holds the CoinGecko key; this worker only forwards to it.
 		env: { API: bindings.worker({ worker: "exit-check-api" }), ASSETS: bindings.assets() },
-		assets: { runWorkerFirst: ["/", "/try", "/try/*", "/tell-extension.zip"] },
+		assets: { runWorkerFirst: ["/", "/try", "/try/*", "/privacy", "/tell-extension.zip"] },
 	},
 });

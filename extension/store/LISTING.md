@@ -118,7 +118,7 @@ Leave these unticked: personally identifiable info, health, authentication info,
 - ☑ I do not use or transfer user data for purposes that are unrelated to my item's single purpose
 - ☑ I do not use or transfer user data to determine creditworthiness or for lending purposes
 
-**Privacy policy URL:** https://exit-check-api.joydeepsingha68.workers.dev/privacy
+**Privacy policy URL:** https://gettell.fun/privacy (the site forwards it to the API worker, so it is the same page the extension links to)
 
 ---
 
