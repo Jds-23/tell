@@ -2,11 +2,27 @@
 // and drives the side panel.
 import type { BuyMsg, PageMsg, ShareJob, ShareMsg, ShareReply, WalletJob, WalletMsg, WalletReply } from "./messages.ts";
 import type { ComposeReply } from "./share.ts";
+import { CONSENT_KEY, OFF_CODE, isOn } from "./consent.ts";
 declare const __API__: string;
 
 // Toolbar icon opens the side panel.
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(console.error);
 
+// Ask before anything is sent. Updates ask too: versions before 0.4.0 never did.
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  if (reason !== "install" && reason !== "update") return;
+  const answer = (await chrome.storage.local.get(CONSENT_KEY))[CONSENT_KEY];
+  if (answer === undefined) await chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
+});
+
+const OFF_ERROR = "Tell is off. Open the Tell panel to turn it on.";
+/** Run `go` only if the user has turned Tell on. A swap the user already signed is not held back. */
+function ifOn(sendResponse: (r: unknown) => void, go: () => void) {
+  isOn().then(
+    (on) => (on ? go() : sendResponse({ ok: false, error: OFF_ERROR, body: { error: OFF_ERROR, code: OFF_CODE } })),
+    (e) => sendResponse({ ok: false, error: String(e), body: { error: String(e), code: OFF_CODE } }),
+  );
+}
 
 /** fetch -> { ok, body } like `check`; failures become a BuyError-shaped body. */
 function relayFetch(url: string, init: RequestInit | undefined, sendResponse: (r: unknown) => void) {
@@ -134,7 +150,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     const m = msg as Extract<BuyMsg, { type: "buy:quote" }>;
     const q = new URLSearchParams({ ca: m.ca, sol: String(m.sol) });
     if (m.taker) q.set("taker", m.taker);
-    relayFetch(`${__API__}/buy/quote?${q}`, undefined, sendResponse);
+    ifOn(sendResponse, () => relayFetch(`${__API__}/buy/quote?${q}`, undefined, sendResponse));
     return true;
   }
 
@@ -142,13 +158,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     const m = msg as Extract<BuyMsg, { type: "sell:quote" }>;
     const q = new URLSearchParams({ ca: m.ca, amount: m.amount });
     if (m.taker) q.set("taker", m.taker);
-    relayFetch(`${__API__}/sell/quote?${q}`, undefined, sendResponse);
+    ifOn(sendResponse, () => relayFetch(`${__API__}/sell/quote?${q}`, undefined, sendResponse));
     return true;
   }
 
   if (msg?.type === "holdings") {
     const m = msg as Extract<BuyMsg, { type: "holdings" }>;
-    relayFetch(`${__API__}/holdings?${new URLSearchParams({ owner: m.owner })}`, undefined, sendResponse);
+    ifOn(sendResponse, () => relayFetch(`${__API__}/holdings?${new URLSearchParams({ owner: m.owner })}`, undefined, sendResponse));
     return true;
   }
 
@@ -161,7 +177,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   // From the side panel: open the wallet page and answer when it's done.
   if ((msg?.type === "wallet:connect" || msg?.type === "wallet:sign") && !sender.tab) {
-    startJob(msg as WalletMsg, sendResponse);
+    ifOn(sendResponse, () => void startJob(msg as WalletMsg, sendResponse));
     return true;
   }
 
@@ -187,8 +203,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type !== "check") return;
   const who = msg.ca ? `ca=${encodeURIComponent(msg.ca)}` : `symbol=${encodeURIComponent(msg.symbol)}`;
   const url = `${__API__}/check?${who}&since=${msg.since}`;
-  fetch(url)
-    .then(async (r) => sendResponse({ ok: r.ok, body: await r.json() }))
-    .catch((e) => sendResponse({ ok: false, body: { error: `Network error: ${e?.message ?? e}` } }));
+  ifOn(sendResponse, () => {
+    fetch(url)
+      .then(async (r) => sendResponse({ ok: r.ok, body: await r.json() }))
+      .catch((e) => sendResponse({ ok: false, body: { error: `Network error: ${e?.message ?? e}` } }));
+  });
   return true; // async response
 });

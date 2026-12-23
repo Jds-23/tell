@@ -36,6 +36,19 @@ html,body{margin:0;background:var(--page);color:var(--ink);font:400 14px/20px va
 .empty li:first-child:hover{border-top-left-radius:14px;border-top-right-radius:14px}
 .empty li:last-child:hover{border-bottom-left-radius:14px;border-bottom-right-radius:14px}
 .empty .rk{flex:none;display:grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:12px;background:var(--ink);color:var(--on-ink);font-size:12px;line-height:16px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:-2px}
+.consent h1{font-size:40px;line-height:42px}
+.consent ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.consent li{padding:14px 16px}
+.answer{display:grid;gap:6px;margin:16px 0 0}
+.answer button{height:52px;border:0;border-radius:26px;background:var(--row);color:var(--ink);font:600 15px/20px var(--font);cursor:pointer;transition:border-radius var(--spring)}
+.answer button.yes{background:var(--ink);color:var(--on-ink)}
+.answer button:hover{border-radius:14px}
+.answer button:focus-visible,#foot button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.fine,#foot{margin:14px 4px 0;font-size:13px;line-height:18px;color:var(--label)}
+.fine a,#foot a{color:var(--ink)}
+#foot{margin:0;padding:0 20px 20px}
+#foot button{border:0;padding:0;background:none;color:var(--ink);font:inherit;text-decoration:underline;cursor:pointer}
+.welcome main{max-width:480px;margin:0 auto;padding:24px 0}
 .share{display:grid;gap:6px;margin:2px 0 0}
 .share button{height:44px;border:0;border-radius:22px;background:var(--row);color:var(--ink);font:600 14px/20px var(--font);cursor:pointer;transition:border-radius var(--spring),background var(--ease),color var(--ease)}
 .share button:hover{border-radius:10px;background:var(--ink);color:var(--on-ink)}
@@ -55,6 +68,7 @@ async function build() {
   const results = await Promise.all([
     Bun.build({ ...common, entrypoints: ["src/content.ts"], format: "iife" }),
     Bun.build({ ...common, entrypoints: ["src/sidepanel.ts"], format: "iife" }),
+    Bun.build({ ...common, entrypoints: ["src/welcome.ts"], format: "iife" }),
     Bun.build({ ...common, entrypoints: ["src/background.ts"], format: "esm" }),
   ]);
   for (const res of results) {

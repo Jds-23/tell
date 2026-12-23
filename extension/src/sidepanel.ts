@@ -3,6 +3,7 @@ import { BRAND, MARK_SVG } from "../../shared/brand.ts";
 import { renderAmbiguous, renderError, renderLoading, renderPanel } from "../../shared/panel.ts";
 import { initBags, showBags } from "./bags.ts";
 import { BUY_SLOT, initBuy, syncBuy } from "./buy.ts";
+import { PRIVACY_LINK, consentCard, watchConsent, wireConsent } from "./consent.ts";
 import type { Selection } from "./messages.ts";
 import { share, shareSlot } from "./sharePanel.ts";
 
@@ -26,6 +27,21 @@ function showTab(tab: "check" | "bags") {
 tabs.addEventListener("click", (ev) => {
   const t = (ev.target as HTMLElement).closest<HTMLButtonElement>("[data-tab]");
   if (t) showTab(t.dataset.tab as "check" | "bags");
+});
+
+// ---- Consent: the panel asks first, and shows the rest once Tell is on ----
+const consentEl = document.getElementById("consent")!;
+const app = document.getElementById("app")!;
+const foot = document.getElementById("foot")!;
+foot.innerHTML = `${BRAND.name} checks posts automatically. <button type="button" data-consent="off">Turn off</button> ${PRIVACY_LINK}`;
+wireConsent(consentEl);
+wireConsent(foot);
+watchConsent((answer) => {
+  const on = answer === true;
+  if (!on) showTab("check"); // stops re-reading holdings
+  consentEl.innerHTML = on ? "" : consentCard(answer);
+  consentEl.hidden = on;
+  app.hidden = !on;
 });
 
 const EMPTY = `<div class="empty">

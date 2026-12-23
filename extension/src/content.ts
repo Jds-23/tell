@@ -13,6 +13,10 @@ const targetKey = (t: Target) => `${t.kind}:${t.value}`;
 import type { Selection, State, Target } from "./messages.ts";
 import type { ShareMsg } from "./messages.ts";
 import { compose, resumePending } from "./share.ts";
+import { OFF_CODE, watchConsent } from "./consent.ts";
+
+let on = false; // the user turned Tell on; until then nothing is checked
+let openedWhileOff: (() => void) | null = null; // the pill clicked to open the panel while Tell was off
 const results = new Map<string, State>(); // key: target|since
 const waiters = new Map<string, Array<(s: State) => void>>();
 
@@ -40,7 +44,8 @@ function check(target: Target, since: number): Promise<State> {
         res?.ok && res.body?.verdict
           ? { status: "ok", data: res.body as CheckResponse }
           : { status: "error", msg: res?.body?.error ?? chrome.runtime.lastError?.message ?? "Something went wrong." };
-      results.set(key, state);
+      if (res?.body?.code === OFF_CODE) results.delete(key); // turned off meanwhile: check again once it's on
+      else results.set(key, state);
       for (const w of waiters.get(key) ?? []) w(state);
       waiters.delete(key);
     });
@@ -89,13 +94,13 @@ const style = document.createElement("style");
 style.textContent = BADGE_CSS;
 document.head.appendChild(style);
 
-function setBadge(badge: HTMLElement, state: State) {
-  const level: Level | "loading" = state.status === "ok" ? state.data.verdict.level : state.status === "error" ? "unknown" : "loading";
+function setBadge(badge: HTMLElement, state: State | { status: "off" }) {
+  const level: Level | "loading" = state.status === "ok" ? state.data.verdict.level : state.status === "loading" ? "loading" : "unknown";
   badge.dataset.level = level;
   badge.querySelector(".ec-label")!.textContent =
     state.status === "loading"
       ? "Checking…"
-      : state.status === "error"
+      : state.status !== "ok"
         ? BRAND.name
         : state.data.kind === "ambiguous"
           ? "Which one?"
@@ -104,6 +109,7 @@ function setBadge(badge: HTMLElement, state: State) {
 
 const onScreen = new IntersectionObserver(
   (entries) => {
+    if (!on) return; // turning Tell on observes the pills again
     for (const e of entries) {
       if (!e.isIntersecting) continue;
       const badge = e.target as HTMLElement;
@@ -207,10 +213,15 @@ function attach(article: HTMLElement) {
   badge.dataset.since = String(since);
   badge.innerHTML = `<span class="ec-dot"></span><span class="ec-label">${BRAND.name}</span>`;
   badge.title = `${BRAND.name}: click to see who's selling since this post`;
-  setBadge(badge, results.get(key) ?? { status: "loading" });
+  setBadge(badge, results.get(key) ?? { status: on ? "loading" : "off" });
 
   const sel = { key, target, since, postUrl: postUrl(article) };
   const pick = (open: boolean) => {
+    if (!on) {
+      if (!open) return;
+      openedWhileOff = () => pick(false);
+      return select(sel, true); // the panel asks to turn Tell on
+    }
     select(sel, open);
     check(target, since).then((s) => {
       setBadge(badge, s);
@@ -242,6 +253,18 @@ chrome.runtime.onMessage.addListener((msg: ShareMsg, _sender, sendResponse) => {
   return true;
 });
 resumePending();
+watchConsent((answer) => {
+  on = answer === true;
+  for (const badge of document.querySelectorAll<HTMLElement>(".ec-badge")) {
+    const target = JSON.parse(badge.dataset.target!) as Target;
+    if (!results.has(`${targetKey(target)}|${badge.dataset.since}`)) setBadge(badge, { status: on ? "loading" : "off" });
+    // Observing again reports the pills already on screen.
+    onScreen.unobserve(badge);
+    onScreen.observe(badge);
+  }
+  if (on) openedWhileOff?.();
+  openedWhileOff = null;
+});
 scan(document);
 new MutationObserver((muts) => {
   const touched = new Set<HTMLElement>();

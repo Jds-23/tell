@@ -71,6 +71,8 @@ EXIT_CHECK_API=https://<your-worker>.workers.dev bun build.ts   # default API: h
 
 Load `extension/dist` as an unpacked extension in `chrome://extensions`.
 
+**Consent:** a welcome page opens on install or update and asks to turn Tell on; the side panel asks too. Until the user agrees, the background refuses checks, quotes, holdings and wallet requests. The answer is `autoCheck` in `chrome.storage.local`; **Turn off** is at the bottom of the panel.
+
 Buying: click a pill on an X post, pick 0.05 or 0.1 SOL, or type any amount in the third button (starts at 0.001; 0.001–10 SOL), then **Buy**. On a red verdict the button reads **Buy anyway** and needs "I read who's selling" ticked.
 
 **My bags** (second tab) shows what the connected wallet holds, from CoinGecko (`/holdings`): every token, bought through Tell or anywhere else, with amount, average buy price, price now, worth, profit, and profit already taken. It re-reads every 30 s while the tab is open, and a few seconds after a trade (CoinGecko can take a moment to see one). Tokens with no buys on record (received by transfer or airdrop) show no profit. **Hide balances under $0.01** (on by default, remembered) hides dust and tokens with no price, which are mostly spam airdrops. Sell 25%, 50% or All; it is a Jupiter swap back to SOL, signed the same way as a buy.
@@ -90,5 +92,7 @@ The page reports back through `externally_connectable`, which `build.ts` limits 
 cd extension && bun build.ts && python3 -m http.server 5500
 # open http://localhost:5500/dev/fixture.html?mockcheck=1
 ```
+
+Tell starts turned on in the fixture; add `&consent=ask` to see the consent screen.
 
 Posts with a status link get a fake Repost button; **Share result on X** in the panel then runs the real quote flow against a fake composer (`window.shareLog` has the messages).
