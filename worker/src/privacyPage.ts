@@ -28,6 +28,9 @@ export function privacyPageHtml(): string {
 
 <p>${BRAND.name} is a Chrome extension that checks a token mentioned in a post on X against onchain trading data, and can buy or sell it from a Solana wallet you connect. This page says what data it uses and where that data goes.</p>
 
+<h2>Turning it on</h2>
+<p>From version 0.4.0, ${BRAND.name} asks before it sends anything to its API. Until you press "Agree and turn on", it checks no posts and connects no wallet. You can turn it off at any time at the bottom of the side panel, which also makes it forget your connected wallet and the post you last selected.</p>
+
 <h2>What leaves your browser</h2>
 <ul>
 <li><b>When a post with a $ticker or Solana address comes near your screen:</b> ${BRAND.name} checks it automatically, without a click. The first $ticker that isn't on our short list of big non-Solana coins, or the first Solana-style address in the post or its links, goes to the ${BRAND.name} API with the time of the post. That can include tickers that turn out not to be Solana tokens, and wallet addresses. If you pick a token from a list, its address and the post's time are sent too. The post's text, author and your X account are not sent.</li>
@@ -55,7 +58,7 @@ export function privacyPageHtml(): string {
 <h2>Storage</h2>
 <ul>
 <li><b>In your browser, until it closes:</b> the post you last clicked or hovered over (its link, time, token, tab and check result) and your wallet's public address.</li>
-<li><b>In your browser, until you remove the extension:</b> the name of the wallet app you last used and whether My bags hides tiny balances.</li>
+<li><b>In your browser, until you remove the extension:</b> whether you turned ${BRAND.name} on, the name of the wallet app you last used and whether My bags hides tiny balances.</li>
 <li><b>In your browser, for a share that has to load a page on X:</b> the post link, text and image. They are deleted when that page loads. If it never does, they are deleted the next time X loads after a minute has passed.</li>
 <li><b>On our side:</b> no database. Check results are reused for 30 seconds and ticker lookups for 5 minutes, without anything about who asked. The hosting provider (Cloudflare) keeps request logs for up to 7 days for debugging. They can include your IP address, approximate location, browser details, and the details in a request's address, such as the token, the post's time, the amount and your wallet's public address. They don't include signed transactions.</li>
 </ul>
