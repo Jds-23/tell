@@ -2,7 +2,7 @@
 
 **Tell scans every $cashtag post on X** and shows who has sold that token to the post's readers since it went up. Spot the tell before you buy: every shill post is a bluff. A Chrome extension puts a pill on each X post with a Solana $cashtag or token address. Click it and a side panel shows, from CoinGecko onchain data, who has sold since the post and how many of the people who bought since are losing money. If you still want the token, you can buy it from the same panel with your own wallet, through Jupiter.
 
-🎥 Demo video: [youtu.be/aZCPIR2XlGA](https://youtu.be/aZCPIR2XlGA) · 🌐 Live: [gettell.fun](https://gettell.fun) (try it without installing at [`/try`](https://gettell.fun/try)) · 🧩 Extension: [`tell-extension.zip`](https://gettell.fun/tell-extension.zip)
+🎥 Demo video: [youtu.be/aZCPIR2XlGA](https://youtu.be/aZCPIR2XlGA) · 🌐 Live: [gettell.fun](https://gettell.fun) (try it without installing at [`/try`](https://gettell.fun/try)) · 🧩 Extension: [Chrome Web Store](https://chromewebstore.google.com/detail/tell/alcogddicnpplccknncbgkedjlicdbkp) (or install 0.4.0 manually from [`tell-extension.zip`](https://gettell.fun/tell-extension.zip))
 
 Built for the Long Tail hackathon (CoinGecko × Superteam), Consumer track.
 
@@ -18,7 +18,7 @@ A reader buys straight from a post without seeing who is on the other side of th
 
 ## Solution
 
-- **Scans every $cashtag post.** Tell reads each post's $cashtag or contract address and puts a pill on it. If several Solana tokens share a ticker, Tell doesn't guess: you pick the one you meant (biggest first), and there is no buy button until you do.
+- **Scans every $cashtag post.** Tell reads the first $cashtag that could be a Solana token, or a contract address, and puts a pill on the post. It skips SOL and big coins on other chains, like BTC and ETH. If several Solana tokens share a ticker, Tell picks the biggest when it is clearly ahead, and warns you if another is fairly close in size. If they are too close, or all small, you pick the one you meant (biggest first), and there is no buy button until you do.
 - **What happened since the post.** The panel shows how many people who bought since the post are losing money, how the price moved, and the biggest sellers, with whether each one bought cheaper, before the post went up.
 - **A plain verdict.** *High risk*, *Be careful* or *Looks okay*, with the reasons in one line each: "7 in 10 people who bought since this post are losing money", "Wallets that bought cheaper, before this post, sold $48k to buyers since", "The creator can freeze your tokens".
 - **Buy or sell from the panel.** Jupiter builds the swap, your own wallet signs it, and the tokens land in your wallet. On a red verdict the button reads **Buy anyway** and asks you to confirm you read who's selling.
@@ -42,7 +42,7 @@ flowchart LR
 ```
 
 1. **Find the token.** The content script reads the post's text and cashtags and picks a token: a contract address in the post first, else the ticker ([`pickToken`](shared/tickers.ts#L72)). A ticker is looked up with CoinGecko's pool search and ranked ([`rankCandidates`](worker/src/resolve.ts#L29), [`decide`](worker/src/resolve.ts#L70)); see [Matching a ticker to a token](#matching-a-ticker-to-a-token). The post's time comes from its ID.
-2. **Fetch since the post.** The worker pulls every trade since the post time, the average buy price of each seller (top traders, then wallet PnL), the price at the minute of the post, and token info ([`fetchCheck`](worker/src/fetchCheck.ts#L169)).
+2. **Fetch since the post.** The worker pulls every trade since the post time, the average buy price of each seller (top traders, then wallet PnL), the price at the minute of the post, and token info ([`fetchCheck`](worker/src/fetchCheck.ts#L213)).
 3. **Analyze.** It counts buyers since the post who are underwater, the sellers and whether they bought before the post, and the price change ([`analyze`](worker/src/analyze.ts#L80)).
 4. **Verdict.** Mint or freeze authority, a likely honeypot, ≥70% of buyers underwater or early wallets selling ≥30% of the buy volume make it red; smaller signals make it yellow, and few trades since the post never hides them ([`verdict`](worker/src/analyze.ts#L184)). Every line is listed under [Verdict](#verdict).
 5. **Buy.** The worker gets a Jupiter order for the connected wallet and shows how far its price is over CoinGecko's ([`quote`](worker/src/buy.ts#L203)). Wallets don't inject into extension pages, so signing happens on a small page the worker serves at `/wallet`. The signed transaction goes to Jupiter through [`execute`](worker/src/buy.ts#L292). The worker holds no keys or funds.
@@ -91,7 +91,7 @@ Pill labels ([`LEVEL_LABEL`](shared/panel.ts#L27)), used on the X pill and in th
 
 ### Errors
 
-Shown in the panel under a "Couldn't check" pill ([`renderError`](shared/panel.ts#L146)).
+Shown in the panel under a "Couldn't check" pill ([`renderError`](shared/panel.ts#L201)).
 
 | Code | Message | Condition |
 |---|---|---|
@@ -116,7 +116,7 @@ On `/try`, a failed fetch to the worker shows "Couldn't reach Tell. Check your c
 | Each seller's average buy price (bought before the post?) | `/onchain/networks/solana/tokens/{ca}/top_traders` | [`fetchTopTraders`](worker/src/fetchCheck.ts#L116) |
 | Same, for sellers not in top traders | `/onchain/wallets/{address}/pnl` | [`fillFromWalletPnl`](worker/src/fetchCheck.ts#L135) |
 | Price at the minute of the post | `/onchain/networks/solana/pools/{pool}/ohlcv/minute` | [`candleClose`](worker/src/fetchCheck.ts#L153) |
-| Liquidity, mint/freeze authority, honeypot | `/onchain/networks/solana/tokens/{ca}` + `/info` | [`fetchCheck`](worker/src/fetchCheck.ts#L177) |
+| Liquidity, mint/freeze authority, honeypot | `/onchain/networks/solana/tokens/{ca}` + `/info` | [`fetchCheck`](worker/src/fetchCheck.ts#L213) |
 | "% over market" on a buy | `/onchain/networks/solana/tokens/{ca}` | [`cgToken`](worker/src/buy.ts#L190) |
 | My bags: holdings, average buy, profit | `/onchain/wallets/{address}/balances` + `/pnl` | [`holdings`](worker/src/holdings.ts#L47) |
 
@@ -124,7 +124,7 @@ The CoinGecko and Jupiter keys stay in the worker. The extension and `/try` neve
 
 ## Tests
 
-179 worker tests in 13 files (`cd worker && pnpm test`): ticker parsing and token picking, ticker resolution, the analysis and verdict, buy/sell quote parsing and Jupiter errors, holdings, the routes, and the `/try` and wallet pages. Post fixtures are real X embed data.
+181 worker tests in 13 files (`cd worker && pnpm test`): ticker parsing and token picking, ticker resolution, the analysis and verdict, buy/sell quote parsing and Jupiter errors, holdings, the routes, and the `/try` and wallet pages. Post fixtures are real X embed data.
 
 [`extension/dev/fixture.html`](extension/dev/fixture.html) fakes X's page, the Chrome APIs, a wallet and the buy responses, so the whole extension flow runs without logging in or spending SOL.
 
@@ -164,7 +164,7 @@ All of `worker/`, `site/`, `extension/` and `shared/` was written during the hac
 - **Solana only.**
 - **X's page can change.** The pills depend on X's markup.
 - **My bags lags a few seconds** after a trade while CoinGecko indexes it.
-- **Not on the Chrome Web Store yet.** Install is the zip from the site.
+- **The Chrome Web Store has 0.3.0.** The zip from the site has 0.4.0, which adds My bags, selling, the price chart, picking between tokens that share a ticker, and share to X.
 - **Next:** live buy/sell pressure from CoinGecko's pool WebSocket, and alerts when wallets that bought before a post start selling your bag.
 
 ## Team

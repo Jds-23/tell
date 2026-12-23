@@ -1,12 +1,31 @@
 # Chrome Web Store listing: Tell 0.4.0
 
-Upload `extension/tell-0.4.0.zip`. Rebuild it with:
+This updates the existing item. Don't create a new one.
 
-```sh
-cd extension
-EXIT_CHECK_API=https://exit-check-api.joydeepsingha68.workers.dev bun build.ts
-rm -f tell-0.4.0.zip && (cd dist && zip -qrX ../tell-0.4.0.zip . -x '.*')
-```
+- **Item ID:** `alcogddicnpplccknncbgkedjlicdbkp`
+- **Live listing (0.3.0):** https://chromewebstore.google.com/detail/tell/alcogddicnpplccknncbgkedjlicdbkp
+
+0.3.0 was taken down once and reinstated on appeal, so every claim below has to match the code and the privacy page.
+
+## Update steps
+
+> **Open question: consent.** 0.4.0 sends tickers from posts automatically but never says so inside the extension. Google's user data FAQ asks for disclosure and consent in the product itself. Decide this before submitting; adding it means a new zip and new `storage` text.
+
+> **Deploy the updated privacy page before you submit.** The privacy policy, the dashboard answers and what the extension does must agree. A mismatch can get the item suspended.
+
+1. Deploy the API worker (`cd worker && pnpm run deploy`). Open https://exit-check-api.joydeepsingha68.workers.dev/privacy and check that it covers automatic checks, My bags, selling and sharing. The page can be cached for up to an hour.
+2. Retake the screenshots (see [Graphics](#store-listing-tab)).
+3. Rebuild the zip:
+
+   ```sh
+   cd extension
+   EXIT_CHECK_API=https://exit-check-api.joydeepsingha68.workers.dev bun build.ts
+   rm -f tell-0.4.0.zip && (cd dist && zip -qrX ../tell-0.4.0.zip . -x '.*')
+   ```
+
+4. In the developer dashboard, open the item with the ID above. On the **Package** tab, click **Upload new package** and choose `extension/tell-0.4.0.zip`.
+5. Update the **Store listing**, **Privacy practices** and **Distribution** tabs from the sections below.
+6. Click **Submit for review**. 0.3.0 stays live until 0.4.0 is published.
 
 Never upload `dist.pem` or `dist.crx`. The store signs the extension with its own key.
 
@@ -22,23 +41,32 @@ Every shill has a tell. Click a token pill on X to see who's selling it to you, 
 **Description:**
 
 ```
-Every shill post is a bluff. Tell shows you the tell: who bought early and is selling to you now.
+Tell shows who has been selling a Solana token since a post on X mentioned it. Spot the tell before you buy.
 
-Tell puts a coloured pill next to Solana tokens mentioned in posts on X. Spot the tell before you buy.
+Tell puts a pill on posts on X that have a $ticker or Solana address. It checks them automatically as they come near your screen, and the pill shows the result, such as High risk, Be careful or Looks okay. If several tokens fit, it says Which one?
 
 Click a pill and the side panel shows, for that post:
-• How many people who bought since the post are now losing money
-• How the price moved since the post went up
-• The biggest sellers since the post, and whether they held the token before it was posted
-• A risk label: High risk, Be careful or Looks okay
+• How many people who bought since the post are now losing money (from a sample of trades when a token is busy)
+• How the price moved, with a chart from before the post to now when there is enough data
+• The biggest sellers since the post
+• The reasons behind the risk label
 
-Posts that only mention a ticker are matched to the Solana token with that ticker. If several tokens share it, Tell won't guess: you tap the one you meant, biggest first, and there is no buy button until you do.
+Some posts only mention a ticker, and several Solana tokens can share one. If the biggest is at least twice the size of the next, Tell picks it, says so, and warns you if the next one is still fairly close. If they are too close, or all small, you choose the one you meant, and there is no buy button until you do.
 
-If you still want the token, you can buy it from the panel with your own Solana wallet. Tell opens your wallet to sign, and never sees your keys.
+If you connect your own Solana wallet, you can also:
+• Buy the token from the panel
+• Open My bags to see the tokens your wallet holds, what they are worth and your profit or loss
+• Sell 25%, 50% or all of a token
 
-Onchain data from CoinGecko. Swaps through Jupiter.
+You approve every buy and sell in your wallet. Tell never sees your private keys.
 
-Tell works on x.com and twitter.com only. No account, no tracking, no ads.
+Share result on X opens a quote of the post with the result filled in. You read it and press Post yourself.
+
+What Tell sends: for each check, the token's ticker or address and the time of the post go to Tell's server. If you connect a wallet, its public address is sent to show your holdings and get quotes, along with the amounts you pick and the swaps you sign. Once you pick an amount, Tell also gets quotes for the next tokens you view. The post's text and author are not sent.
+
+Onchain data from CoinGecko. Swaps through Jupiter. Tell can check posts from the last 30 days.
+
+Tell adds pills on x.com and twitter.com only. No Tell account, no ads, no analytics. A risk label is not financial advice.
 ```
 
 **Category:** Tools. (Fallback: Social & Communication.)
@@ -46,14 +74,15 @@ Tell works on x.com and twitter.com only. No account, no tracking, no ads.
 
 **Graphics** (all in `extension/store/`):
 - Store icon (128×128): `../public/icons/icon-128.png`
-- Screenshots (1280×800):
-  - `screenshot-1-feed.png`
-  - `screenshot-2-check.png`
-  - `screenshot-3-which-token.png`
-- Small promo tile (440×280): `promo-small-440x280.png`
+- Screenshots (1280×800). **All three show an older version. Retake them before submitting:**
+  - `screenshot-1-feed.png`: the pill says "Which token?" (now "Which one?"), and the panel has no Check / My bags tabs.
+  - `screenshot-2-check.png`: same old pill, no tabs, and no "Share result on X" button or price chart.
+  - `screenshot-3-which-token.png`: the old picker. The heading, list title and note have changed, and there are no tabs.
+  - Nothing shows My bags or selling yet. A fourth screenshot would cover them.
+- Small promo tile (440×280): `promo-small-440x280.png` (still matches)
 - Marquee: skip it.
 
-**Official URL:** none. **Homepage URL:** leave it blank. **Support URL:** leave it blank.
+**Official URL:** none. **Homepage URL:** https://gettell.fun. **Support URL:** leave it blank.
 
 ---
 
@@ -62,25 +91,27 @@ Tell works on x.com and twitter.com only. No account, no tracking, no ads.
 **Single purpose:**
 
 ```
-Tell checks a Solana token mentioned in a post on X against onchain trading data (who bought and sold since the post) and shows the result in a side panel, with an optional buy from the user's own wallet.
+Tell helps people on X decide what to do about Solana tokens mentioned in posts. It checks a mentioned token against onchain trading data (who bought and sold since the post) and shows the result on the post and in a side panel. From that panel the user can act on the result: buy or sell with their own wallet, see how the tokens they hold are doing, or quote the post with the result.
 ```
 
 **Permission justifications:**
 
 | Field | Text |
 |---|---|
-| sidePanel | `Shows the token check for the post the user clicked.` |
-| storage | `Keeps the post the user last selected and their wallet's public address for the browser session, and the name of the wallet app they chose, so the side panel can show them.` |
-| Host permission (exit-check-api.joydeepsingha68.workers.dev) | `Tell's own API. It returns the token check and buy quotes, and submits a buy the user signed in their wallet. No other host is contacted.` |
-| Content script on x.com / twitter.com | `Finds token tickers and contract addresses in posts and adds a clickable pill next to them.` |
+| sidePanel | `Shows the token check for the post the user picked, with the buy box and share button, and the My bags tab with the user's holdings and sell buttons.` |
+| storage | `For the browser session: the post the user last clicked or hovered (link, time, token, tab and check result) and their wallet's public address, so the side panel can show them. Kept on the device: the name of the wallet app they last used, and whether My bags hides tiny balances. When the user shares a result and X has to load a page first, the post link, text and image are kept until that page picks them up. If it never does, they are deleted the next time X loads after a minute has passed.` |
+| Host permission (exit-check-api.joydeepsingha68.workers.dev) | `Tell's own API. The extension calls it for token checks, the holdings of the wallet the user connected, and buy and sell quotes, and to submit swaps the user signed. Tell's page for connecting a wallet and signing is on the same host and passes the result back to the extension. The extension makes no API calls to any other host. Token logos in the side panel load as images from the address CoinGecko gives.` |
+| Content script on x.com / twitter.com | `Finds Solana token tickers and addresses in posts, adds a pill next to them, and requests a check when a post comes on or near the screen. Only when the user presses "Share result on X", it opens X's quote box for that post and fills in the result text and image. It never presses Post.` |
 
 **Are you using remote code?** No, I am not using remote code.
 
 **Data usage.** Tick these:
-- ☑ **Financial and payment information**: the wallet public address, and the transactions the user signs for a buy.
-- ☑ **Website content**: the ticker or contract address and the time of the post the user clicked.
+- ☑ **Financial and payment information**: the connected wallet's public address, the holdings and profit looked up for it, buy and sell amounts, and the swaps the user signs.
+- ☑ **Website content**: the ticker or address found in a post, and the post's time. This is sent automatically for posts on or near the screen, not only for posts the user clicks.
+- ☑ **Web history**: ticked as a precaution. Tell sends no page addresses or post links, but automatic checks show which tokens appeared in posts near the user's screen.
+- ☑ **Location**: Cloudflare's request logs can include the user's IP address, for up to 7 days. Tell doesn't use it to locate anyone.
 
-Leave everything else unticked: personally identifiable info, health, authentication info, personal communications, location, web history, user activity.
+Leave these unticked: personally identifiable info, health, authentication info, personal communications, user activity.
 
 **Certify all 3:**
 - ☑ I do not sell or transfer user data to third parties, outside of the approved use cases
@@ -94,14 +125,11 @@ Leave everything else unticked: personally identifiable info, health, authentica
 ## Distribution tab
 
 - **Payments:** Free of charge
-- **Visibility:** Unlisted
+- **Visibility:** Public
 - **Regions:** All regions
 
-## Account tab (once per developer account)
+## Account tab
 
-- Pay the one-time registration fee.
-- Verify the contact email. The privacy page points people to it.
+Nothing to redo for an update. Check that the contact email is still verified, because the privacy page points people to it.
 
-Then click **Submit for review**. Once the item exists, copy its **Item ID** (32 letters, shown in the dashboard and the store URL). The API needs it to publish later versions.
-
-> If you change visibility in the dashboard later, do one manual publish before the API can publish again.
+> If you change visibility in the dashboard, do one manual publish before the API can publish again.
