@@ -1,11 +1,11 @@
-// Tell's public site: the landing page at /, and /try forwarded to the API worker (which holds the keys).
+// Tell's public site: the landing page at /, with /try and /privacy forwarded to the API worker (which holds the keys and the policy text).
 import { env } from "cloudflare:workers";
 import { landingHtml } from "./landing.ts";
 
 export default {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
-    if (url.pathname === "/try" || url.pathname.startsWith("/try/")) return env.API.fetch(req);
+    if (url.pathname === "/try" || url.pathname.startsWith("/try/") || url.pathname === "/privacy") return env.API.fetch(req);
     if (url.pathname === "/tell-extension.zip") {
       // Stored as .bin because the build drops .zip assets.
       const file = await env.ASSETS.fetch(new URL("/tell-extension.bin", url));

@@ -74,10 +74,10 @@ Tell adds pills on x.com and twitter.com only. No Tell account, no ads, no analy
 
 **Graphics** (all in `extension/store/`):
 - Store icon (128×128): `../public/icons/icon-128.png`
-- Screenshots (1280×800). **Retake all three before submitting.** They were captured on 2026-12-23, before Tell learned to spot copycats: the feed shows $STONK and $CATE as "Looks okay" because it checked copycat tokens, and the picker lists $ZEC copycats.
-  - `screenshot-1-feed.png`: a feed of pills, with a check open.
-  - `screenshot-2-check.png`: a "High risk" check.
-  - `screenshot-3-which-token.png`: the "Which one?" token picker, on a ticker that still asks ($MASK did on 2026-12-23).
+- Screenshots (1280×800), captured on X with 0.4.0 on 2026-12-23. In each, the feed and the panel come from the same capture, cropped and placed side by side.
+  - `screenshot-1-feed.png`: a feed of pills, with a "Be careful" check ($SI) open.
+  - `screenshot-2-check.png`: a "High risk" check ($SKYNET), with the box to tick before buying.
+  - `screenshot-3-which-token.png`: the "Which one?" token picker ($MASK).
   - Nothing shows My bags or selling yet. A fourth screenshot would cover them.
 - Small promo tile (440×280): `promo-small-440x280.png` (still matches)
 - Marquee: skip it.
@@ -118,7 +118,7 @@ Leave these unticked: personally identifiable info, health, authentication info,
 - ☑ I do not use or transfer user data for purposes that are unrelated to my item's single purpose
 - ☑ I do not use or transfer user data to determine creditworthiness or for lending purposes
 
-**Privacy policy URL:** https://exit-check-api.joydeepsingha68.workers.dev/privacy
+**Privacy policy URL:** https://gettell.fun/privacy (the site forwards it to the API worker, so it is the same page the extension links to)
 
 ---
 
